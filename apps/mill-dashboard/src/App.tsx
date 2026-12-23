@@ -267,7 +267,7 @@ function App() {
   }
 
   if (auth.user.role === "admin" && !adminMillId) {
-    return <MillSelectorPage mills={adminMills.mills} loading={adminMills.loading} error={adminMills.error} onRetry={adminMills.retry} onSelect={selectAdminMill} onLogout={signOut} />;
+    return <MillSelectorPage mills={adminMills.mills} loading={adminMills.loading} error={adminMills.error} onRetry={adminMills.retry} onSelect={selectAdminMill} onLogout={signOut} onCreate={adminMills.create} />;
   }
 
   const millId = auth.user.mill_id ?? adminMillId ?? (usesMockData ? DEMO_MILL_ID : null);

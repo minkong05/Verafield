@@ -15,13 +15,13 @@ The offline-first mobile app field officers carry on-site: GNSS tracks, plot pol
 
 ## Current implementation
 
-Phase 2 foundation: React + TypeScript + Vite PWA. Run `npm ci` then `npm run dev`; the dev server proxies `/api` to the FastAPI backend on port 8000. `npm run build` checks types and creates the installable app shell.
+Phase 2 foundation: React + TypeScript + Vite PWA. Run `npm ci` then `npm run dev`; the dev server proxies `/api` to the FastAPI backend on port 8000. `npm run build` checks types and creates the installable app shell. `npm run preview` serves the production build with the same local `/api` proxy, so offline reloads can be checked locally. In deployment, serve the PWA and reverse-proxy `/api` from the same origin.
 
 An admin signs in online, selects a mill, caches Sabah and Sarawak land rules, and can save household drafts to an IndexedDB outbox. The outbox supports dependency-ordered sync for household, gap assessment, land assessment, labour declaration, consent, plot, and field verification records. A 409 is marked as a conflict, a 422 awaits correction, and network errors remain queued. Client-captured timestamps are sent unchanged.
 
 Phase 3 capture screens now cover household intake, the six-category gap checklist, land document selection against cached rules, labour declaration, last-four-digit MyKad consent, multiple plot polygons, and field verification. The plot form accepts longitude/latitude vertices manually or from the browser geolocation sensor and computes centroid and approximate area. The field form can read GPS and capture time from photo EXIF, with manual entry when the file lacks them. Photo files stay on the device; only their geotag values enter the outbox.
 
-Run `npm test` to verify IndexedDB persistence, parent-first sync order, captured timestamps, and create-once conflict handling. The end-to-end browser walkthrough with both apps remains a separate verification step.
+Run `npm test` to verify IndexedDB persistence, parent-first sync order, captured timestamps, and create-once conflict handling. A local live walkthrough confirmed offline PWA reload, reconnect/sync, preservation of capture instants, and the resulting dashboard records. Deployment behavior still needs verification in the target environment.
 
 ## Non-goals
 

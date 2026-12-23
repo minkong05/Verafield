@@ -38,7 +38,7 @@ export default function CaptureForms({ millId, householdId, email, items, plots,
   const localPlots = householdItems.filter((item) => item.kind === "plot" && item.localPlotId).map((item) => ({ id: item.localPlotId!, label: `Local plot ${item.localPlotId!.slice(0, 8)}`, status: item.status }));
   const plotOptions = [...plots.map((plot, index) => ({ id: plot.id, label: `Server plot ${index + 1} · ${plot.id.slice(0, 8)}`, status: "synced" })), ...localPlots.filter((plot) => plot.status !== "synced" || plots.length === 0)];
   const rule = rules.find((entry) => entry.state === state && entry.land_type === landType);
-  const existing = kind === "plot" ? false : householdItems.some((item) => item.kind === kind && (kind !== "field" || item.localPlotId === plotId));
+  const existing = kind === "plot" ? false : householdItems.some((item) => item.kind === kind && (kind !== "field" || item.localPlotId === plotId || householdItems.some((plot) => plot.kind === "plot" && plot.localPlotId === item.localPlotId && plot.serverId === plotId)));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setMessage("");

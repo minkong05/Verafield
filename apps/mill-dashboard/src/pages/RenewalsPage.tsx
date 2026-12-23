@@ -40,7 +40,7 @@ function RenewalsPage({ suppliers, renewals }: RenewalsPageProps) {
                   <td>{formatDate(renewal?.last_evidence_pack_generated_at ?? null)}</td>
                   <td>{formatDate(renewal?.renewal_due_at ?? null)}</td>
                   <td>
-                    {renewal?.lapsed ? <span className="status status--frozen">Lapsed</span> : renewal ? <span className="status status--cleared">Current</span> : <span className="status status--pending">Not issued</span>}
+                    {renewal?.lapsed ? <span className="status status--frozen">Lapsed</span> : renewal?.last_evidence_pack_generated_at ? <span className="status status--cleared">Current</span> : <span className="status status--pending">Not issued</span>}
                   </td>
                 </tr>
               ))}

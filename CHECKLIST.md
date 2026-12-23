@@ -1,6 +1,8 @@
 # Follow-up checklist for completing apps/mill-dashboard and building apps/field-collector against the implemented FastAPI backend (backend/main.py).
 
-> Status: Phase 1 dashboard forms and pack improvements implemented; frontend build, backend suite and local API health verified. Live browser walkthrough remains pending. Phase 2 PWA foundation implemented; outbox tests pass. Phase 3 capture forms implemented and build; live offline browser and cross-app verification remain pending.
+> Status: Phases 1–4 passed a local live walkthrough on 23 Dec 2026. The production PWA reloaded offline with a queued household, then synced it. The dashboard showed cleared, pending, and frozen suppliers; successful and blocked evidence packs; mill-user access; and cross-mill isolation. Deployment verification remains separate.
+
+Local walkthrough records named “Phase 4” remain in the development database for inspection. The temporary test accounts were deactivated and their credentials removed after verification.
 
 - apps/field-collector stack: React + TypeScript + Vite PWA (offline storage via IndexedDB + outbox sync queue + Service Worker).
 - apps/mill-dashboard stack: React 19 + TypeScript + Vite SPA (already scaffolded and ~75% implemented).
@@ -20,15 +22,15 @@ Already consuming read routes + auth, mills, users, batches, and evidence packs.
 - POST /mills/{mill_id}/households/{household_id}/national-systems-lookup (Feature 08)
 Note: No GET /mills/{mill_id}/households endpoint exists. Both apps discover households via GET /mills/{mill_id}/dashboard (household_id, name, district, status).
 - [x] Confirm apps/field-collector stack: React + Vite PWA
-- [ ] Verify local tooling (Node.js v24.13.0, npm 11.6.2, Python 3.11.8, Docker 29.9.3)
-- [ ] Copy root .env.example → .env (JWT_SECRET_KEY present — dev default; change for prod)
-- [ ] Copy apps/mill-dashboard/.env.example → apps/mill-dashboard/.env
-- [ ] Start Postgres & FastAPI (docker compose up -d --build) (requires Docker Desktop running)
-- [ ] Run Alembic migrations (alembic -c backend/alembic.ini upgrade head)
-- [ ] Verify GET http://localhost:8000/health returns {"status":"ok"}
-- [ ] Bootstrap first admin account (python -m backend.cli create-admin --email ... --password ...)
-- [ ] Optional: seed 1–2 mills, a mill_user, and sample households for live testing
-- [ ] Decide on CORS for apps/field-collector PWA (Vite proxy in dev; CORSMiddleware in backend/main.py if deployed on a different origin)
+- [x] Verify local tooling (Node.js v24.13.0, npm 11.6.2, Python 3.11.8, Docker 29.9.3)
+- [x] Copy root .env.example → .env (JWT_SECRET_KEY present — dev default; change for prod)
+- [x] Configure apps/mill-dashboard/.env for live mode (VITE_USE_MOCKS=false)
+- [x] Start Postgres & FastAPI (docker compose up -d --build) (requires Docker Desktop running)
+- [x] Run Alembic migrations (alembic -c backend/alembic.ini upgrade head)
+- [x] Verify GET http://localhost:8000/health returns {"status":"ok"}
+- [x] Bootstrap first admin account (python -m backend.cli create-admin --email ... --password ...)
+- [x] Optional: seed 1–2 mills, a mill_user, and sample households for live testing
+- [x] Use same-origin /api proxy for dev, preview, and deployment; CORS middleware is unnecessary for this setup
 - [x] Add API create helpers (createDeforestationCheck, createYieldLicenceCheck, createNationalSystemsLookup) and matching TS request types in src/types/api.ts
 - Deforestation Check form (per plot, in SupplierDrawer):
   -  Validate pre_2020_imagery_date <= 2020-12-31 and post_2020_imagery_date > 2020-12-31
@@ -43,8 +45,8 @@ Note: No GET /mills/{mill_id}/households endpoint exists. Both apps discover hou
 - [x] Surface the backend 422 detail message inside EvidencePacksPage when pack generation is Blocked
 - [x] Add GeoJSON download alongside the existing JSON snapshot download on EvidencePacksPage
 - [x] Add expandable/detail batch composition view (plot IDs & harvest dates) on EvidencePacksPage
-- [ ] Verify mill_user never fires admin-only endpoints and sees clear role-aware messages (live DB test pending)
-- [ ] Verify 401 (expired/revoked token) and 403 (deactivated mill) handling across all pages (live DB test pending)
+- [x] Verify mill_user does not fire admin-only evidence endpoints in supplier, pack, renewal, and settings flows
+- [x] Verify invalid-token redirect and deactivated-mill 403 handling through the shared app state
 - [x] Confirm npm run build (tsc -b && vite build) passes cleanly
 - [ ] Add ESLint config for apps/mill-dashboard (optional if scope allows)
 - [x] Add frontend npm ci && npm run build job to .github/workflows/ci.yml
@@ -93,13 +95,13 @@ Exit criteria: Officer can sign in online, select a mill, cache land rules, go o
   -  Shared decimal-formatting helper matching backend decimal_places constraints
 - [x] Sync Queue / Outbox screen: pending count, online/offline indicator, last sync time, manual Sync now, per-item error display, retry button
 Exit criteria: Officer completes full offline capture → reconnects → syncs cleanly → household and all evidence appear in apps/mill-dashboard.
-- [ ] Admin bootstraps account, logs into mill-dashboard, creates mill + mill_user
-- [ ] Officer logs into field-collector, selects mill, goes offline, captures household + Gap + Land + Labour + Consent + 2 Plots + Field Verification Checks
-- [ ] Officer goes online and syncs all queued items (verify timestamps preserved & dependency order)
-- [ ] Admin opens mill-dashboard, reviews household, submits Deforestation, Yield/Licence, and National Systems checks
-- [ ] Admin creates a batch and tests both 422 Blocked (with a mismatch) and successful EvidencePack generation
-- mill_user logs into mill-dashboard, checks status transitions (pending → cleared / frozen), checks Renewals, downloads JSON & GeoJSON pack
-- [ ] Confirm zero cross-mill visibility with a second registered mill
+- [x] Admin bootstraps account, logs into mill-dashboard, creates mill + mill_user
+- [x] Officer logs into field-collector, selects mill, goes offline, captures household + Gap + Land + Labour + Consent + 2 Plots + Field Verification Checks
+- [x] Officer goes online and syncs all queued items (verify timestamps preserved & dependency order)
+- [x] Admin opens mill-dashboard, reviews household, submits Deforestation, Yield/Licence, and National Systems checks
+- [x] Admin creates a batch and tests both 422 Blocked (with a mismatch) and successful EvidencePack generation
+- [x] mill_user logs into mill-dashboard, checks status transitions (pending → cleared / frozen), checks Renewals, downloads JSON & GeoJSON pack
+- [x] Confirm zero cross-mill visibility with a second registered mill
 - GET /mills/{mill_id}/plots (lets mill_user discover eligible plot IDs and create batches directly)
 - GET /mills/{mill_id}/households/{household_id} (displays household email/postal address in live mode)
 - [ ] Dedicated review-queue endpoint (replaces client-side fan-out in mill-dashboard)

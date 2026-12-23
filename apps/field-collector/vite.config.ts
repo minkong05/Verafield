@@ -2,6 +2,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
+const apiProxy = { "/api": { target: "http://localhost:8000", changeOrigin: true, rewrite: (path: string) => path.replace(/^\/api/, "") } };
+
 export default defineConfig({
   plugins: [react(), VitePWA({
     registerType: "autoUpdate",
@@ -16,5 +18,6 @@ export default defineConfig({
     },
     workbox: { navigateFallback: "/index.html", globPatterns: ["**/*.{js,css,html,svg,png}"] },
   })],
-  server: { proxy: { "/api": { target: "http://localhost:8000", changeOrigin: true, rewrite: (path) => path.replace(/^\/api/, "") } } },
+  server: { proxy: apiProxy },
+  preview: { proxy: apiProxy },
 });
