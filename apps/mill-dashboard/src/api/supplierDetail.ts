@@ -4,6 +4,7 @@ import type {
   DeforestationCheck,
   FieldVerificationCheck,
   GapAssessment,
+  Household,
   LabourDeclaration,
   LandOwnershipAssessment,
   NationalSystemsLookup,
@@ -29,6 +30,10 @@ async function optionalRequest<T>(path: string): Promise<T | null> {
 
 export function getGapAssessment(millId: UUID, householdId: UUID) {
   return optionalRequest<GapAssessment>(`${householdPath(millId, householdId)}/gap-assessment`);
+}
+
+export function getHousehold(millId: UUID, householdId: UUID) {
+  return apiRequest<Household>(householdPath(millId, householdId));
 }
 
 export function getLandOwnership(millId: UUID, householdId: UUID) {

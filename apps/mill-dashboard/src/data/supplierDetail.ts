@@ -3,6 +3,7 @@ import {
   getDeforestationCheck,
   getFieldVerificationCheck,
   getGapAssessment,
+  getHousehold,
   getLabourDeclaration,
   getLandOwnership,
   getNationalSystems,
@@ -21,8 +22,9 @@ export async function loadSupplierDetail(
   if (usesMockData) return supplierDetails[supplier.household_id];
 
   const { mill_id: millId, household_id: householdId } = supplier;
-  const [gapAssessment, landOwnership, labourDeclaration, consent, plots, yieldLicenceCheck, nationalSystems] =
+  const [household, gapAssessment, landOwnership, labourDeclaration, consent, plots, yieldLicenceCheck, nationalSystems] =
     await Promise.all([
+      getHousehold(millId, householdId),
       getGapAssessment(millId, householdId),
       getLandOwnership(millId, householdId),
       getLabourDeclaration(millId, householdId),
@@ -39,8 +41,8 @@ export async function loadSupplierDetail(
 
   return {
     supplier,
-    email: null,
-    postalAddress: null,
+    email: household.email,
+    postalAddress: household.postal_address,
     gapAssessment,
     landOwnership,
     labourDeclaration,

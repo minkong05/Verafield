@@ -33,12 +33,12 @@ function CreateBatchDialog({ open, millId, suppliers, renewals, onClose, onCreat
     let active = true;
     setLoadingPlots(true);
     setError(null);
-    loadPlotOptions(suppliers, renewals)
+    loadPlotOptions(millId, suppliers, renewals)
       .then((result) => { if (active) setPlots(result); })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load plots."); })
       .finally(() => { if (active) setLoadingPlots(false); });
     return () => { active = false; };
-  }, [open, suppliers, renewals]);
+  }, [open, millId, suppliers, renewals]);
 
   if (!open) return null;
 

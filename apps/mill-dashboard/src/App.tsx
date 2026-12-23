@@ -74,8 +74,7 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
   const supplierDetail = useSupplierDetail(selectedSupplier, selectedRenewal);
   const reviewQueue = useReviewQueue(
     user.role === "admin" && activePage === "review" && Boolean(data),
-    data?.suppliers ?? emptySuppliers,
-    data?.renewals ?? emptyRenewals,
+    millId,
   );
   const evidencePacks = useEvidencePacks(
     activePage === "packs" && Boolean(data),
@@ -117,7 +116,7 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
       case "review":
         return <ReviewQueuePage items={reviewQueue.items} loading={reviewQueue.loading} error={reviewQueue.error} onRetry={reviewQueue.retry} onSelectSupplier={setSelectedSupplierId} />;
       case "packs":
-        return <EvidencePacksPage batches={data.batches} records={evidencePacks.records} loading={evidencePacks.loading} error={evidencePacks.pageError} onGenerate={evidencePacks.generate} onCreate={user.role === "admin" ? () => setCreatingBatch(true) : undefined} />;
+        return <EvidencePacksPage batches={data.batches} records={evidencePacks.records} loading={evidencePacks.loading} error={evidencePacks.pageError} onGenerate={evidencePacks.generate} onCreate={() => setCreatingBatch(true)} />;
       case "renewals":
         return <RenewalsPage suppliers={data.suppliers} renewals={data.renewals} />;
       default:
@@ -225,7 +224,7 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
         onClose={() => setSelectedSupplierId(null)}
       />
       <CreateBatchDialog
-        open={creatingBatch && user.role === "admin"}
+        open={creatingBatch}
         millId={millId}
         suppliers={data?.suppliers ?? emptySuppliers}
         renewals={data?.renewals ?? emptyRenewals}

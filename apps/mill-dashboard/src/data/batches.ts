@@ -1,17 +1,25 @@
-import { createBatch } from "../api/batches";
-import type { Batch, BatchCreateInput, MillDashboardSupplier, Plot, RenewalStatus, UUID } from "../types/api";
+import { createBatch, getMillPlots } from "../api/batches";
+import type { Batch, BatchCreateInput, MillDashboardSupplier, MillPlotSummary, RenewalStatus, UUID } from "../types/api";
 import { usesMockData } from "./dashboard";
 import { loadSupplierDetail } from "./supplierDetail";
 
 export interface PlotOption {
-  plot: Plot;
+  plot: MillPlotSummary;
   supplier: MillDashboardSupplier;
 }
 
 export async function loadPlotOptions(
+  millId: UUID,
   suppliers: MillDashboardSupplier[],
   renewals: RenewalStatus[],
 ): Promise<PlotOption[]> {
+  if (!usesMockData) {
+    const byHousehold = new Map(suppliers.map((supplier) => [supplier.household_id, supplier]));
+    return (await getMillPlots(millId)).flatMap((plot) => {
+      const supplier = byHousehold.get(plot.household_id);
+      return supplier ? [{ plot, supplier }] : [];
+    });
+  }
   const details = await Promise.all(suppliers.map((supplier) =>
     loadSupplierDetail(supplier, renewals.find((renewal) => renewal.household_id === supplier.household_id) ?? null),
   ));

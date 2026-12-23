@@ -97,6 +97,10 @@ def list_plots(db: Session, mill_id: uuid.UUID, household_id: uuid.UUID) -> list
     )
 
 
+def list_mill_plots(db: Session, mill_id: uuid.UUID) -> list[Plot]:
+    return db.query(Plot).filter(Plot.mill_id == mill_id).order_by(Plot.created_at).all()
+
+
 def get_plot(db: Session, mill_id: uuid.UUID, household_id: uuid.UUID, plot_id: uuid.UUID) -> Plot:
     get_household(db, mill_id, household_id)  # 404s if this household isn't this mill's
     plot = (

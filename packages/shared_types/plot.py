@@ -33,3 +33,12 @@ class Plot(BaseModel):
     area_ha: Decimal
     collected_by: str
     collected_at: datetime
+
+
+class MillPlotSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    mill_id: uuid.UUID
+    household_id: uuid.UUID
+    area_ha: Decimal

@@ -6,6 +6,7 @@ router shape is checked against all four principals.
 """
 
 import uuid
+from datetime import UTC, datetime
 
 HOUSEHOLD_PAYLOAD = {
     "name": "Ahmad bin Ismail",
@@ -38,6 +39,7 @@ def _mill_requests(client, mill: uuid.UUID) -> list:
     return [
         client.get(f"/mills/{mill}"),
         client.get(f"/mills/{mill}/dashboard"),
+        client.get(f"/mills/{mill}/plots"),
         client.get(f"/mills/{mill}/renewal-status"),
         client.post(f"/mills/{mill}/batches", json=BATCH_PAYLOAD),
     ]
@@ -50,6 +52,8 @@ def _admin_only_requests(client, mill: uuid.UUID) -> list:
     outlier that carries its dependency per-route rather than router-wide."""
     return [
         client.post(f"/mills/{mill}/households", json=HOUSEHOLD_PAYLOAD),
+        client.get(f"/mills/{mill}/households/{uuid.uuid4()}"),
+        client.get(f"/mills/{mill}/review-queue"),
         client.post(
             f"/mills/{mill}/households/{uuid.uuid4()}/land-ownership-assessment",
             json=ASSESSMENT_PAYLOAD,
@@ -111,6 +115,85 @@ def test_mill_user_can_actually_act_on_its_own_mill(mill_client, mill_id) -> Non
     assert edited.json()["email"] == "ops@kilang.example"
     assert client.get(f"/mills/{mill_id}/dashboard").status_code == 200
     assert client.get(f"/mills/{mill_id}").json()["id"] == str(mill_id)
+
+
+def test_mill_plot_discovery_is_tenant_scoped_and_minimal(
+    client, mill_client, register_mill
+) -> None:
+    own_mill = register_mill()
+    other_mill = register_mill()
+    own_household = client.post(f"/mills/{own_mill}/households", json=HOUSEHOLD_PAYLOAD).json()
+    other_household = client.post(f"/mills/{other_mill}/households", json=HOUSEHOLD_PAYLOAD).json()
+    payload = {
+        "polygon": [[116.4, 5.3], [116.5, 5.3], [116.5, 5.4]],
+        "centroid_lat": "5.333333",
+        "centroid_lon": "116.466667",
+        "area_ha": "1.0000",
+        "collected_by": "Officer",
+        "collected_at": datetime.now(UTC).isoformat(),
+    }
+    own_plot = client.post(
+        f"/mills/{own_mill}/households/{own_household['id']}/plots", json=payload
+    ).json()
+    client.post(f"/mills/{other_mill}/households/{other_household['id']}/plots", json=payload)
+
+    mill_user = mill_client(own_mill)
+    response = mill_user.get(f"/mills/{own_mill}/plots")
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "id": own_plot["id"],
+            "mill_id": str(own_mill),
+            "household_id": own_household["id"],
+            "area_ha": "1.0000",
+        }
+    ]
+    assert mill_user.get(f"/mills/{other_mill}/plots").status_code == 403
+    assert client.get(f"/mills/{other_mill}/plots").status_code == 200
+
+
+def test_household_detail_is_admin_only_and_mill_scoped(client, mill_client, register_mill) -> None:
+    own_mill = register_mill()
+    other_mill = register_mill()
+    household = client.post(f"/mills/{own_mill}/households", json=HOUSEHOLD_PAYLOAD).json()
+
+    response = client.get(f"/mills/{own_mill}/households/{household['id']}")
+    assert response.status_code == 200
+    assert response.json()["postal_address"] == HOUSEHOLD_PAYLOAD["postal_address"]
+    assert client.get(f"/mills/{other_mill}/households/{household['id']}").status_code == 404
+    mill_response = mill_client(own_mill).get(f"/mills/{own_mill}/households/{household['id']}")
+    assert mill_response.status_code == 403
+
+
+def test_review_queue_is_admin_only_and_scoped_to_mill(client, mill_client, register_mill) -> None:
+    own_mill = register_mill()
+    other_mill = register_mill()
+    household = client.post(f"/mills/{own_mill}/households", json=HOUSEHOLD_PAYLOAD).json()
+    client.post(
+        f"/mills/{own_mill}/households/{household['id']}/labour-declaration",
+        json={
+            "labour_arrangement_description": "Family labour",
+            "no_child_labour_confirmed": False,
+            "has_land_dispute": True,
+            "land_dispute_notes": "Under review",
+            "signature_method": "signature",
+            "collected_by": "Officer",
+            "collected_at": datetime.now(UTC).isoformat(),
+        },
+    )
+
+    response = client.get(f"/mills/{own_mill}/review-queue")
+    assert response.status_code == 200
+    items = response.json()
+    assert items[0]["priority"] == "high"
+    assert {item["id"] for item in items} >= {
+        f"{household['id']}-child-labour",
+        f"{household['id']}-land-dispute",
+        f"{household['id']}-gap-missing",
+    }
+    assert all(item["household_id"] == household["id"] for item in items)
+    assert client.get(f"/mills/{other_mill}/review-queue").json() == []
+    assert mill_client(own_mill).get(f"/mills/{own_mill}/review-queue").status_code == 403
 
 
 def test_mill_user_is_refused_by_the_evidence_collection_routes_on_its_own_mill(

@@ -90,6 +90,17 @@ export interface MillDashboardSupplier {
   status: MillDashboardStatus;
 }
 
+export interface Household {
+  id: UUID;
+  mill_id: UUID;
+  name: string;
+  postal_address: string;
+  email: string;
+  district: string;
+  created_at: DateTimeString;
+  updated_at: DateTimeString;
+}
+
 export interface RenewalStatus {
   household_id: UUID;
   mill_id: UUID;
@@ -189,6 +200,23 @@ export interface Plot {
   area_ha: DecimalString;
   collected_by: string;
   collected_at: DateTimeString;
+}
+
+export interface MillPlotSummary {
+  id: UUID;
+  mill_id: UUID;
+  household_id: UUID;
+  area_ha: DecimalString;
+}
+
+export interface ReviewQueueItem {
+  id: string;
+  household_id: UUID;
+  supplier_name: string;
+  district: string;
+  category: string;
+  summary: string;
+  priority: "high" | "medium" | "low";
 }
 
 export interface DeforestationCheck {

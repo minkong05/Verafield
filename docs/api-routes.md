@@ -38,6 +38,8 @@ them. A `mill_id`/`household_id` pair that doesn't structurally belong together
 | POST | `/mills` | admin | 201. 409 on a duplicate MPOB licence |
 | GET | `/mills` | admin | Enumerates every registered mill |
 | GET | `/mills/{mill_id}` | admin, or that mill | |
+| GET | `/mills/{mill_id}/plots` | admin, or that mill | Minimal plot summaries for batch selection |
+| GET | `/mills/{mill_id}/review-queue` | admin | Mill-scoped unresolved evidence items, ordered by priority and supplier |
 | PATCH | `/mills/{mill_id}` | admin, or that mill | A mill user may set only `postal_address`, `email`, `district`; anything else is 403. An admin may set every field |
 
 ---
@@ -55,6 +57,7 @@ them. A `mill_id`/`household_id` pair that doesn't structurally belong together
 | Method | Path | Request body | Response | Errors |
 |---|---|---|---|---|
 | POST | `/mills/{mill_id}/households` | `HouseholdCreate` | `Household` (201) | — |
+| GET | `/mills/{mill_id}/households/{household_id}` | — | `Household` | 404 household not found; admin only |
 
 `HouseholdCreate` fields: `name`, `postal_address`, `email`, `district` (+ whatever else `packages/shared_types/household.py` defines).
 
@@ -102,6 +105,7 @@ One of each per household.
 |---|---|---|---|---|
 | POST | `/mills/{mill_id}/households/{household_id}/plots` | `PlotCreate` | `Plot` (201) | 404 household not found |
 | GET | `/mills/{mill_id}/households/{household_id}/plots` | — | `list[Plot]` | 404 household not found |
+| GET | `/mills/{mill_id}/plots` | — | `list[MillPlotSummary]` | Mill-scoped batch discovery; admin or owning mill user. Returns only id, mill_id, household_id, area_ha. |
 | GET | `/mills/{mill_id}/households/{household_id}/plots/{plot_id}` | — | `Plot` | 404 household or plot not found |
 | POST | `/mills/{mill_id}/households/{household_id}/plots/{plot_id}/deforestation-check` | `DeforestationCheckCreate` | `DeforestationCheck` (201) | 404 household/plot not found · 409 already exists |
 | GET | `/mills/{mill_id}/households/{household_id}/plots/{plot_id}/deforestation-check` | — | `DeforestationCheck` | 404 household/plot/check not found |

@@ -102,8 +102,8 @@ Exit criteria: Officer completes full offline capture → reconnects → syncs c
 - [x] Admin creates a batch and tests both 422 Blocked (with a mismatch) and successful EvidencePack generation
 - [x] mill_user logs into mill-dashboard, checks status transitions (pending → cleared / frozen), checks Renewals, downloads JSON & GeoJSON pack
 - [x] Confirm zero cross-mill visibility with a second registered mill
-- GET /mills/{mill_id}/plots (lets mill_user discover eligible plot IDs and create batches directly)
-- GET /mills/{mill_id}/households/{household_id} (displays household email/postal address in live mode)
-- [ ] Dedicated review-queue endpoint (replaces client-side fan-out in mill-dashboard)
+- [x] GET /mills/{mill_id}/plots (lets mill_user discover eligible plot IDs and create batches directly)
+- [x] GET /mills/{mill_id}/households/{household_id} (displays household email/postal address in live mode)
+- [x] Dedicated review-queue endpoint (replaces client-side fan-out in mill-dashboard)
 - PATCH / re-assessment endpoints (allows editing synced field records instead of permanent 409)
 - CORSMiddleware in backend/main.py (needed only if field-collector calls API cross-origin without proxy)
