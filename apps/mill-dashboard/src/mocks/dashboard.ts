@@ -183,7 +183,7 @@ export const supplierDetails = Object.fromEntries(
             collected_at: "2026-08-16T08:15:00Z",
           },
         ],
-        deforestationChecks: [
+        deforestationChecks: isPending ? [] : [
           {
             plot_id: plotId,
             status: isFrozen ? "needs_review" : "compliant",
@@ -204,7 +204,7 @@ export const supplierDetails = Object.fromEntries(
             recorded_at: "2026-08-20T07:20:00Z",
           },
         ],
-        yieldLicenceCheck: {
+        yieldLicenceCheck: isPending ? null : {
           household_id: supplier.household_id,
           mpob_licensed_area_ha: `${3 + supplierIndex}.5000`,
           declared_area_ha: `${3 + supplierIndex}.2500`,
@@ -214,7 +214,7 @@ export const supplierDetails = Object.fromEntries(
           yield_mismatch: false,
           status: "cleared",
         },
-        nationalSystems: {
+        nationalSystems: isPending ? null : {
           household_id: supplier.household_id,
           mpob_licence_number: `MPOB-${20481 + supplierIndex}`,
           sims_transaction_volume_kg: `${36000 + supplierIndex * 5000}.00`,

@@ -2,6 +2,7 @@ import { AlertCircle, Check, LoaderCircle, MapPin, X } from "lucide-react";
 
 import type { MillDashboardSupplier } from "../types/api";
 import type { SupplierDetail } from "../types/ui";
+import BackOfficeChecks from "./BackOfficeChecks";
 
 interface SupplierDrawerProps {
   detail: SupplierDetail | null;
@@ -9,12 +10,14 @@ interface SupplierDrawerProps {
   loading: boolean;
   error: string | null;
   onClose: () => void;
+  adminEmail?: string;
+  onCheckSaved?: () => void;
 }
 
 const label = (value: string) =>
   value.replaceAll("_", " ").replace(/^\w/, (character) => character.toUpperCase());
 
-function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onClose }: SupplierDrawerProps) {
+function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onClose, adminEmail, onCheckSaved }: SupplierDrawerProps) {
   const supplier = detail?.supplier ?? pendingSupplier;
   if (!supplier) return null;
 
@@ -94,6 +97,7 @@ function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onC
             <div className="system-row"><span>e-MSPO</span><strong>{detail.nationalSystems.emspo_certification_status}</strong></div>
           </> : <p className="drawer-empty">No national systems lookup collected.</p>}
         </section>
+        {adminEmail && onCheckSaved && <BackOfficeChecks detail={detail} email={adminEmail} onSaved={onCheckSaved} />}
         </>}
       </aside>
     </>

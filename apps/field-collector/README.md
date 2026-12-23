@@ -13,9 +13,13 @@ The offline-first mobile app field officers carry on-site: GNSS tracks, plot pol
 
 `backend/routes` — syncs captured records to the API once online. Nothing here talks directly to any backend service.
 
-## Indicative tech (not finalized)
+## Current implementation
 
-React Native + local SQLite store + background sync queue, per tech.md §6.1. Confirmed with a development partner at Sprint 0.
+Phase 2 foundation: React + TypeScript + Vite PWA. Run `npm ci` then `npm run dev`; the dev server proxies `/api` to the FastAPI backend on port 8000. `npm run build` checks types and creates the installable app shell.
+
+An admin signs in online, selects a mill, caches Sabah and Sarawak land rules, and can save household drafts to an IndexedDB outbox. The outbox supports dependency-ordered sync for household, gap assessment, land assessment, labour declaration, consent, plot, and field verification records. A 409 is marked as a conflict, a 422 awaits correction, and network errors remain queued. Client-captured timestamps are sent unchanged.
+
+Phase 3 capture forms for the evidence records, full household hub, polygon measurement, and field verification UI are still to be built. The current household form is a foundation check for offline persistence and sync.
 
 ## Non-goals
 

@@ -216,6 +216,8 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
         <main className="page-content">{renderPage()}</main>
       </div>
       <SupplierDrawer
+        adminEmail={user.role === "admin" ? user.email : undefined}
+        onCheckSaved={() => { supplierDetail.retry(); retry(); reviewQueue.retry(); }}
         detail={supplierDetail.detail}
         error={supplierDetail.error}
         loading={supplierDetail.loading}

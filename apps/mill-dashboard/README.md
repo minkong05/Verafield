@@ -51,6 +51,7 @@ Restart Vite after changing `.env`; Vite reads these values at startup.
 - Light/dark themes and responsive navigation.
 - Bearer-token login, session expiry, logout, mill account settings and password change.
 - Admin mill selection, mill registry and user-account management.
+- Admin deforestation, yield/licence, and national-system check forms; JSON and GeoJSON pack downloads; expandable batch composition.
 
 The UI treats a `404` from an optional household compliance record as "not collected". Network errors and unexpected server failures remain visible as errors. Evidence-pack generation maps a `422` response to `Blocked`, because the backend refuses packs containing uncleared households.
 

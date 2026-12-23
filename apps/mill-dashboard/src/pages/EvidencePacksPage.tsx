@@ -29,13 +29,13 @@ interface EvidencePacksPageProps {
   onCreate?: () => void;
 }
 
-function downloadPack(batch: Batch, record: EvidencePackRecord) {
+function downloadPack(batch: Batch, record: EvidencePackRecord, geojson = false) {
   if (!record.pack) return;
-  const blob = new Blob([JSON.stringify(record.pack, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(geojson ? record.pack.geojson : record.pack, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `evidence-pack-${batch.id}.json`;
+  link.download = `evidence-pack-${batch.id}.${geojson ? "geojson" : "json"}`;
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -63,13 +63,13 @@ function EvidencePacksPage({ batches, records, loading, error, onGenerate, onCre
                 const state = record.state;
                 return (
                   <tr key={batch.id}>
-                    <td><span className="batch-name"><FileArchive aria-hidden="true" /><span><strong>{batch.trade_name}</strong><small>{batch.id.slice(0, 8)}</small></span></span></td>
+                    <td><span className="batch-name"><FileArchive aria-hidden="true" /><span><strong>{batch.trade_name}</strong><small>{batch.id.slice(0, 8)}</small></span></span><details><summary>{batch.plots.length} plots</summary><ul>{batch.plots.map((plot) => <li key={plot.id}>{plot.plot_id} · harvest {plot.harvest_date}</li>)}</ul></details></td>
                     <td>{batch.recipient_name}</td>
                     <td>{Number(batch.net_mass_kg).toLocaleString()} kg</td>
                     <td>{formatDate(batch.created_at)}</td>
-                    <td><span className={`status status--${stateClass[state]}`} title={record.error ?? undefined}>{stateLabels[state]}</span></td>
+                    <td><span className={`status status--${stateClass[state]}`}>{stateLabels[state]}</span>{record.error && <p role="alert">{record.error}</p>}</td>
                     <td className="pack-action">
-                      {state === "ready" ? <button className="button button--secondary" type="button" onClick={() => downloadPack(batch, record)}><Download aria-hidden="true" /> Download</button> :
+                      {state === "ready" ? <><button className="button button--secondary" type="button" onClick={() => downloadPack(batch, record)}><Download aria-hidden="true" /> JSON</button><button className="button button--secondary" type="button" onClick={() => downloadPack(batch, record, true)}><Download aria-hidden="true" /> GeoJSON</button></> :
                         <button className="button button--secondary" type="button" disabled={record.busy || state === "blocked"} title={record.error ?? undefined} onClick={() => onGenerate(batch)}>
                           {record.busy ? <LoaderCircle className="page-state__spinner" aria-hidden="true" /> : <FilePlus2 aria-hidden="true" />} {record.busy ? "Generating" : state === "blocked" ? "Blocked" : "Generate"}
                         </button>}
