@@ -20,10 +20,10 @@ function ReviewQueuePage({ items, loading, error, onRetry, onSelectSupplier }: R
           <p className="eyebrow">Analyst worklist</p>
           <h1>Review queue</h1>
           <p className="text-muted">
-            A frontend view composed from unresolved verification and renewal results.
+            Unresolved verification and renewal items for this mill.
           </p>
         </div>
-        <span className="data-source-note">Derived from verification responses</span>
+        <span className="data-source-note">Live review items</span>
       </header>
 
       <section className="data-panel">
