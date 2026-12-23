@@ -30,7 +30,8 @@ export async function syncOutbox(millId: UUID): Promise<void> {
     try {
       const result = await request<{ id?: UUID }>(path(item, householdId, plotId), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.payload) });
       if ((item.kind === "household" || item.kind === "plot") && !result.id) throw new Error("Server did not return a record ID.");
-      if (result.id) { await mapId(item.kind === "household" ? item.localHouseholdId : item.localPlotId!, result.id); item.serverId = result.id; }
+      if (result.id && (item.kind === "household" || item.kind === "plot")) { await mapId(item.kind === "household" ? item.localHouseholdId : item.localPlotId!, result.id); item.serverId = result.id; }
+      if (typeof (result as { status?: unknown }).status === "string") item.resultStatus = String((result as { status: string }).status);
       item.status = "synced";
     } catch (error) {
       item.error = error instanceof Error ? error.message : "Sync failed.";

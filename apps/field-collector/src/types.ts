@@ -6,6 +6,8 @@ export type SignatureMethod = "signature" | "thumbprint";
 export type EvidenceCategory = "product_quantity" | "geolocation" | "land_ownership" | "deforestation_proof" | "labour_consent" | "documentation_pack";
 export type GapStatus = "present" | "missing" | "needs_verification";
 export interface HouseholdCreate { name: string; postal_address: string; email: string; district: string; }
+export interface HouseholdSummary { household_id: UUID; mill_id: UUID; name: string; district: string; status: "pending" | "cleared" | "frozen"; }
+export interface PlotRecord { id: UUID; mill_id: UUID; household_id: UUID; polygon: [number, number][]; centroid_lat: string; centroid_lon: string; area_ha: string; collected_by: string; collected_at: string; }
 export interface GapAssessmentCreate { assessed_by: string; items: Array<{ category: EvidenceCategory; status: GapStatus; notes: string | null }>; }
 export interface LandOwnershipAssessmentCreate { state: MalaysiaState; land_type: LandType; assessed_by: string; documents_collected: DocumentType[]; }
 export interface LabourDeclarationCreate { labour_arrangement_description: string; no_child_labour_confirmed: boolean; has_land_dispute: boolean; land_dispute_notes: string | null; signature_method: SignatureMethod; collected_by: string; collected_at: string; }
@@ -18,4 +20,4 @@ export interface LandDocumentRule { rule_version: string; state: MalaysiaState; 
 export type OutboxKind = "household" | "gap" | "land" | "labour" | "consent" | "plot" | "field";
 export type OutboxStatus = "draft" | "queued" | "syncing" | "synced" | "conflict" | "error";
 export type OutboxPayload = HouseholdCreate | GapAssessmentCreate | LandOwnershipAssessmentCreate | LabourDeclarationCreate | ConsentRecordCreate | PlotCreate | FieldVerificationCheckCreate;
-export interface OutboxItem { id: UUID; millId: UUID; kind: OutboxKind; localHouseholdId: UUID; localPlotId?: UUID; payload: OutboxPayload; status: OutboxStatus; error?: string; serverId?: UUID; createdAt: string; }
+export interface OutboxItem { id: UUID; millId: UUID; kind: OutboxKind; localHouseholdId: UUID; localPlotId?: UUID; payload: OutboxPayload; status: OutboxStatus; error?: string; serverId?: UUID; resultStatus?: string; createdAt: string; }

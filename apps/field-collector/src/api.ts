@@ -1,4 +1,4 @@
-import type { LandDocumentRule, LandType, MalaysiaState, Mill, User } from "./types";
+import type { HouseholdSummary, LandDocumentRule, LandType, MalaysiaState, Mill, PlotRecord, UUID, User } from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
 const KEY = "tapak.field.session";
@@ -29,3 +29,5 @@ export async function login(email: string, password: string): Promise<Session> {
 export const me = () => request<User>("/auth/me");
 export const mills = () => request<Mill[]>("/mills");
 export const rule = (state: MalaysiaState, landType: LandType) => request<LandDocumentRule>(`/land-ownership-rules/${state}/${landType}`);
+export const households = (millId: UUID) => request<HouseholdSummary[]>(`/mills/${millId}/dashboard`);
+export const plots = (millId: UUID, householdId: UUID) => request<PlotRecord[]>(`/mills/${millId}/households/${householdId}/plots`);

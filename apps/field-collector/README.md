@@ -19,7 +19,9 @@ Phase 2 foundation: React + TypeScript + Vite PWA. Run `npm ci` then `npm run de
 
 An admin signs in online, selects a mill, caches Sabah and Sarawak land rules, and can save household drafts to an IndexedDB outbox. The outbox supports dependency-ordered sync for household, gap assessment, land assessment, labour declaration, consent, plot, and field verification records. A 409 is marked as a conflict, a 422 awaits correction, and network errors remain queued. Client-captured timestamps are sent unchanged.
 
-Phase 3 capture forms for the evidence records, full household hub, polygon measurement, and field verification UI are still to be built. The current household form is a foundation check for offline persistence and sync.
+Phase 3 capture screens now cover household intake, the six-category gap checklist, land document selection against cached rules, labour declaration, last-four-digit MyKad consent, multiple plot polygons, and field verification. The plot form accepts longitude/latitude vertices manually or from the browser geolocation sensor and computes centroid and approximate area. The field form can read GPS and capture time from photo EXIF, with manual entry when the file lacks them. Photo files stay on the device; only their geotag values enter the outbox.
+
+Run `npm test` to verify IndexedDB persistence, parent-first sync order, captured timestamps, and create-once conflict handling. The end-to-end browser walkthrough with both apps remains a separate verification step.
 
 ## Non-goals
 
