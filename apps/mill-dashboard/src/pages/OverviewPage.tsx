@@ -42,14 +42,14 @@ function OverviewPage({ suppliers, renewals, batches, usingMocks, onViewSupplier
     <>
       <header className="page-heading">
         <div>
-          <p className="eyebrow">Mill workspace</p>
+
           <h1>Overview</h1>
         </div>
-        <span className="data-source-note">{usingMocks ? "Development preview data" : "Live backend data"}</span>
+        {usingMocks && <span className="data-source-note">Demo data</span>}
       </header>
 
       <section className="overview-metrics" aria-label="Supplier compliance summary">
-        <article className="metric-card">
+        <article className="metric-card metric-card--featured">
           <span className="metric-card__icon">
             <Users aria-hidden="true" />
           </span>
@@ -92,7 +92,7 @@ function OverviewPage({ suppliers, renewals, batches, usingMocks, onViewSupplier
           <header className="data-panel__header">
             <div>
               <h2 id="attention-title">Needs attention</h2>
-              <p>Suppliers that are not currently cleared.</p>
+
             </div>
             <button className="text-button" type="button" onClick={onViewSuppliers}>
               View suppliers <ArrowRight aria-hidden="true" />
@@ -108,7 +108,7 @@ function OverviewPage({ suppliers, renewals, batches, usingMocks, onViewSupplier
                 </tr>
               </thead>
               <tbody>
-                {suppliersNeedingAttention.map((supplier) => (
+                {suppliersNeedingAttention.slice(0, 4).map((supplier) => (
                   <tr key={supplier.household_id}>
                     <td className="data-table__primary">{supplier.name}</td>
                     <td>{supplier.district}</td>
@@ -129,12 +129,12 @@ function OverviewPage({ suppliers, renewals, batches, usingMocks, onViewSupplier
             <header className="data-panel__header">
               <div>
                 <h2 id="renewal-title">Renewals</h2>
-                <p>Annual reviews requiring follow-up.</p>
+
               </div>
             </header>
             {lapsedRenewals.length > 0 ? (
               <div className="compact-list">
-                {lapsedRenewals.map((renewal) => (
+                {lapsedRenewals.slice(0, 3).map((renewal) => (
                   <div className="compact-list__item" key={renewal.household_id}>
                     <div>
                       <strong>{renewal.name}</strong>
@@ -153,11 +153,11 @@ function OverviewPage({ suppliers, renewals, batches, usingMocks, onViewSupplier
             <header className="data-panel__header">
               <div>
                 <h2 id="batch-title">Recent batches</h2>
-                <p>Latest evidence-pack inputs.</p>
+
               </div>
             </header>
             <div className="compact-list">
-              {batches.map((batch) => (
+              {batches.slice(0, 3).map((batch) => (
                 <div className="batch-row" key={batch.id}>
                   <span className="batch-row__icon">
                     <PackageCheck aria-hidden="true" />

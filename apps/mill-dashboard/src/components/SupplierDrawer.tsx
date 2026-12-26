@@ -1,4 +1,4 @@
-import { AlertCircle, Check, LoaderCircle, MapPin, X } from "lucide-react";
+import { AlertCircle, Check, CircleHelp, Minus, LoaderCircle, MapPin, X } from "lucide-react";
 
 import type { MillDashboardSupplier } from "../types/api";
 import type { SupplierDetail } from "../types/ui";
@@ -25,6 +25,10 @@ function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onC
     .split(" ")
     .map((part) => part[0])
     .join("");
+
+  const checklist = detail?.gapAssessment?.items ?? [];
+  const present = checklist.filter((item) => item.status === "present").length;
+  const missing = checklist.filter((item) => item.status === "missing").length;
 
   return (
     <>
@@ -64,11 +68,18 @@ function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onC
 
         <section className="drawer-section">
           <h3>Evidence checklist</h3>
+          {checklist.length > 0 && <div className="evidence-progress">
+            <strong>{present} of {checklist.length} categories marked present</strong>
+            <progress aria-label="Checklist categories marked present" value={present} max={checklist.length} />
+            <span>{missing} missing · {checklist.length - present - missing} need verification</span>
+          </div>}
           <div className="check-list">
-            {detail.gapAssessment?.items.map((item) => (
+            {checklist.map((item) => (
               <div className="check-row" key={item.id}>
                 <span className={`check-icon check-icon--${item.status}`}>
-                  <Check aria-hidden="true" />
+                  {item.status === "present" ? <Check aria-hidden="true" />
+                    : item.status === "missing" ? <Minus aria-hidden="true" />
+                    : <CircleHelp aria-hidden="true" />}
                 </span>
                 <span>{label(item.category)}</span>
                 <strong>{label(item.status)}</strong>

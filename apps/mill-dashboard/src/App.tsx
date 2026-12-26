@@ -1,5 +1,5 @@
 import EvidenceCorrections from "./components/EvidenceCorrections";
-import { Building2, FileCheck2, LogOut, Menu, RefreshCw, RotateCcw, Settings, Users, X } from "lucide-react";
+import { Building2, ClipboardList, FileCheck2, LayoutDashboard, LogOut, Menu, Repeat2, RotateCcw, Settings, UserCog, Users, X } from "lucide-react";
 import { useState } from "react";
 
 import SupplierDrawer from "./components/SupplierDrawer";
@@ -146,7 +146,7 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
         <nav className="navigation" aria-label="Main navigation">
           <p className="navigation__label">Workspace</p>
           <button className={`navigation__item${activePage === "overview" ? " navigation__item--active" : ""}`} type="button" onClick={() => openPage("overview")}>
-            <RefreshCw aria-hidden="true" />
+            <LayoutDashboard aria-hidden="true" />
             Overview
           </button>
           <button className={`navigation__item${activePage === "suppliers" ? " navigation__item--active" : ""}`} type="button" onClick={() => openPage("suppliers")}>
@@ -154,7 +154,7 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
             Suppliers
           </button>
           {user.role === "admin" && <button className={`navigation__item${activePage === "review" ? " navigation__item--active" : ""}`} type="button" onClick={() => openPage("review")}>
-            <FileCheck2 aria-hidden="true" />
+            <ClipboardList aria-hidden="true" />
             Review queue
           </button>}
           <button className={`navigation__item${activePage === "packs" ? " navigation__item--active" : ""}`} type="button" onClick={() => openPage("packs")}>
@@ -169,9 +169,9 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
             <Settings aria-hidden="true" />
             Settings
           </button>
-          {onChangeMill && <button className="navigation__item" type="button" onClick={onChangeMill}><Building2 aria-hidden="true" />Change mill</button>}
+          {onChangeMill && <button className="navigation__item" type="button" onClick={onChangeMill}><Repeat2 aria-hidden="true" />Change mill</button>}
           {user.role === "admin" && <button className={`navigation__item${activePage === "mills" ? " navigation__item--active" : ""}`} type="button" onClick={() => openPage("mills")}><Building2 aria-hidden="true" />Manage mills</button>}
-          {user.role === "admin" && <button className={`navigation__item${activePage === "users" ? " navigation__item--active" : ""}`} type="button" onClick={() => openPage("users")}><Users aria-hidden="true" />Manage users</button>}
+          {user.role === "admin" && <button className={`navigation__item${activePage === "users" ? " navigation__item--active" : ""}`} type="button" onClick={() => openPage("users")}><UserCog aria-hidden="true" />Manage users</button>}
         </nav>
 
         <div className="sidebar__profile">
@@ -213,7 +213,7 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
           </div>
         </header>
 
-        <main className="page-content">{renderPage()}</main>
+        <main className="page-content" key={activePage} tabIndex={0} aria-label={pageLabels[activePage]}>{renderPage()}</main>
       </div>
       <SupplierDrawer
         adminEmail={user.role === "admin" ? user.email : undefined}

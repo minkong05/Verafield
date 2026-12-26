@@ -19,7 +19,6 @@ function ReviewQueuePage({ corrections, items, loading, error, onRetry, onSelect
     <>
       <header className="page-heading">
         <div>
-          <p className="eyebrow">Analyst worklist</p>
           <h1>Review queue</h1>
 
         </div>
@@ -30,7 +29,7 @@ function ReviewQueuePage({ corrections, items, loading, error, onRetry, onSelect
         <header className="data-panel__header">
           <div>
             <h2>Open items</h2>
-            <p>{items.length} records require analyst attention.</p>
+            {!loading && !error && <p>{items.length} open</p>}
           </div>
         </header>
         {loading ? <PageState kind="loading" message="Checking supplier compliance records." /> : error ? <PageState kind="error" message={error} onRetry={onRetry} /> : items.length === 0 ? <PageState kind="empty" message="All supplier checks are currently clear." /> : <div className="review-list">
