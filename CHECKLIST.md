@@ -105,5 +105,7 @@ Exit criteria: Officer completes full offline capture → reconnects → syncs c
 - [x] GET /mills/{mill_id}/plots (lets mill_user discover eligible plot IDs and create batches directly)
 - [x] GET /mills/{mill_id}/households/{household_id} (displays household email/postal address in live mode)
 - [x] Dedicated review-queue endpoint (replaces client-side fan-out in mill-dashboard)
-- PATCH / re-assessment endpoints (allows editing synced field records instead of permanent 409)
+- [x] Field records saved on this device reopen in their original form for sync recovery.
+- [x] Synced field corrections require a reason and review by another admin. Previous values and decisions remain in history.
+- [ ] Re-assess existing verification checks after plot geometry changes. Plot corrections are blocked when those checks already exist.
 - CORSMiddleware in backend/main.py (needed only if field-collector calls API cross-origin without proxy)

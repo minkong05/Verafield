@@ -208,6 +208,7 @@ def create_deforestation_check(
     plot_id: uuid.UUID,
     payload: DeforestationCheckCreate,
 ) -> DeforestationCheck:
+    get_household(db, mill_id, household_id, lock=True)
     plot = get_plot(db, mill_id, household_id, plot_id)
 
     existing = (
@@ -289,27 +290,7 @@ def compute_yield_licence_status(
     return FieldVerificationStatus.CLEARED
 
 
-def create_field_verification_check(
-    db: Session,
-    mill_id: uuid.UUID,
-    household_id: uuid.UUID,
-    plot_id: uuid.UUID,
-    payload: FieldVerificationCheckCreate,
-) -> FieldVerificationCheck:
-    plot = get_plot(db, mill_id, household_id, plot_id)
-
-    existing = (
-        db.query(FieldVerificationCheck)
-        .filter(
-            FieldVerificationCheck.plot_id == plot.id, FieldVerificationCheck.mill_id == mill_id
-        )
-        .one_or_none()
-    )
-    if existing is not None:
-        raise FieldVerificationCheckAlreadyExistsError(
-            f"field verification check already exists for plot {plot_id}"
-        )
-
+def field_verification_results(plot: Plot, payload: FieldVerificationCheckCreate) -> dict:
     checkin_distance = _haversine_distance_m(
         payload.gnss_checkin_lat, payload.gnss_checkin_lon, plot.centroid_lat, plot.centroid_lon
     )
@@ -328,6 +309,36 @@ def create_field_verification_check(
 
     status = compute_field_verification_status(checkin_mismatch, photo_mismatch, area_mismatch)
 
+    return {
+        "checkin_mismatch": checkin_mismatch,
+        "photo_mismatch": photo_mismatch,
+        "area_mismatch": area_mismatch,
+        "status": status,
+    }
+
+
+def create_field_verification_check(
+    db: Session,
+    mill_id: uuid.UUID,
+    household_id: uuid.UUID,
+    plot_id: uuid.UUID,
+    payload: FieldVerificationCheckCreate,
+) -> FieldVerificationCheck:
+    get_household(db, mill_id, household_id, lock=True)
+    plot = get_plot(db, mill_id, household_id, plot_id)
+
+    existing = (
+        db.query(FieldVerificationCheck)
+        .filter(
+            FieldVerificationCheck.plot_id == plot.id, FieldVerificationCheck.mill_id == mill_id
+        )
+        .one_or_none()
+    )
+    if existing is not None:
+        raise FieldVerificationCheckAlreadyExistsError(
+            f"field verification check already exists for plot {plot_id}"
+        )
+
     check = FieldVerificationCheck(
         mill_id=mill_id,
         plot_id=plot.id,
@@ -338,10 +349,7 @@ def create_field_verification_check(
         photo_lon=payload.photo_lon,
         photo_taken_at=payload.photo_taken_at,
         title_area_ha=payload.title_area_ha,
-        checkin_mismatch=checkin_mismatch,
-        photo_mismatch=photo_mismatch,
-        area_mismatch=area_mismatch,
-        status=status,
+        **field_verification_results(plot, payload),
         recorded_by=payload.recorded_by,
     )
     db.add(check)
@@ -371,7 +379,7 @@ def get_field_verification_check(
 def create_yield_licence_check(
     db: Session, mill_id: uuid.UUID, household_id: uuid.UUID, payload: YieldLicenceCheckCreate
 ) -> YieldLicenceCheck:
-    household = get_household(db, mill_id, household_id)
+    household = get_household(db, mill_id, household_id, lock=True)
 
     existing = (
         db.query(YieldLicenceCheck)

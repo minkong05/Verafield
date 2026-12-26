@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { expect, it, vi } from "vitest";
-import { listOutbox, queue } from "./store";
+import { listOutbox, mapId, queue } from "./store";
 import { syncOutbox } from "./sync";
 
 it("persists offline records and syncs them in parent order without changing capture times", async () => {
@@ -39,4 +39,33 @@ it("stops retrying a create-once conflict", async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect((await listOutbox(mill))[0].status).toBe("conflict");
   vi.unstubAllGlobals();
+});
+
+it("keeps an offline correction queued and retrieves the review outcome after sync", async () => {
+  vi.stubGlobal("localStorage", { getItem: () => null });
+  const mill = "correction-mill";
+  const household = "correction-household";
+  await mapId(household, household);
+  const item = await queue(mill, "household", household, {
+    name: "Corrected name", postal_address: "Address", email: "a@example.test", district: "Miri",
+  }, undefined, { reason: "Correct the spelling" });
+  const fetchMock = vi.fn()
+    .mockRejectedValueOnce(new TypeError("Network unavailable"))
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ id: item.id, status: "pending" }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ id: item.id, status: "approved" }) });
+  vi.stubGlobal("fetch", fetchMock);
+
+  try {
+    await syncOutbox(mill);
+    expect((await listOutbox(mill))[0].status).toBe("queued");
+    await syncOutbox(mill);
+    const [path, options] = fetchMock.mock.calls[1];
+    expect(path).toBe("/api/mills/correction-mill/evidence-corrections");
+    expect(JSON.parse(options.body)).toMatchObject({ id: item.id, reason: "Correct the spelling" });
+    expect((await listOutbox(mill))[0].correction?.review).toBe("pending");
+    await syncOutbox(mill);
+    expect((await listOutbox(mill))[0].correction?.review).toBe("approved");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

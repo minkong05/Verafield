@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 
 import PageState from "../components/PageState";
@@ -5,6 +6,7 @@ import type { UUID } from "../types/api";
 import type { ReviewItem } from "../types/ui";
 
 interface ReviewQueuePageProps {
+  corrections: ReactNode;
   items: ReviewItem[];
   loading: boolean;
   error: string | null;
@@ -12,20 +14,18 @@ interface ReviewQueuePageProps {
   onSelectSupplier: (householdId: UUID) => void;
 }
 
-function ReviewQueuePage({ items, loading, error, onRetry, onSelectSupplier }: ReviewQueuePageProps) {
+function ReviewQueuePage({ corrections, items, loading, error, onRetry, onSelectSupplier }: ReviewQueuePageProps) {
   return (
     <>
       <header className="page-heading">
         <div>
           <p className="eyebrow">Analyst worklist</p>
           <h1>Review queue</h1>
-          <p className="text-muted">
-            Unresolved verification and renewal items for this mill.
-          </p>
+
         </div>
-        <span className="data-source-note">Live review items</span>
       </header>
 
+      {corrections}
       <section className="data-panel">
         <header className="data-panel__header">
           <div>

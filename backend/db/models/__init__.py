@@ -1,3 +1,4 @@
+from backend.db.models.evidence_correction import EvidenceCorrection
 from backend.db.models.evidence_pack import Batch, BatchPlot, EvidencePack
 from backend.db.models.gap_assessment import GapAssessment, GapAssessmentItem
 from backend.db.models.household import Household
@@ -23,6 +24,7 @@ __all__ = [
     "BatchPlot",
     "ConsentRecord",
     "DeforestationCheck",
+    "EvidenceCorrection",
     "EvidencePack",
     "FieldVerificationCheck",
     "GapAssessment",

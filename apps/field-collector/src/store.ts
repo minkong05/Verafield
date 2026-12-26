@@ -1,5 +1,5 @@
 import { openDB } from "idb";
-import type { HouseholdSummary, LandDocumentRule, Mill, OutboxItem, OutboxKind, OutboxPayload, PlotRecord, UUID } from "./types";
+import type { HouseholdSummary, LandDocumentRule, Mill, OutboxItem, OutboxKind, OutboxPayload, PlotRecord, CorrectionState, UUID } from "./types";
 
 const db = openDB("tapak-field-v1", 2, { upgrade(database) {
   if (!database.objectStoreNames.contains("outbox")) database.createObjectStore("outbox", { keyPath: "id" });
@@ -10,8 +10,8 @@ const db = openDB("tapak-field-v1", 2, { upgrade(database) {
   if (!database.objectStoreNames.contains("plots")) database.createObjectStore("plots", { keyPath: "id" });
 } });
 export const listOutbox = async (millId: UUID) => (await (await db).getAll("outbox") as OutboxItem[]).filter((item) => item.millId === millId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-export async function queue(millId: UUID, kind: OutboxKind, localHouseholdId: UUID, payload: OutboxPayload, localPlotId?: UUID) {
-  const item: OutboxItem = { id: crypto.randomUUID(), millId, kind, localHouseholdId, localPlotId, payload, status: "queued", createdAt: new Date().toISOString() };
+export async function queue(millId: UUID, kind: OutboxKind, localHouseholdId: UUID, payload: OutboxPayload, localPlotId?: UUID, correction?: CorrectionState) {
+  const item: OutboxItem = { id: crypto.randomUUID(), millId, kind, localHouseholdId, localPlotId, payload, correction, status: "queued", createdAt: new Date().toISOString() };
   await (await db).put("outbox", item); return item;
 }
 export async function saveItem(item: OutboxItem) { await (await db).put("outbox", item); }

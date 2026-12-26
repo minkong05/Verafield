@@ -171,3 +171,16 @@ Analyst-entered stand-in for SIMS/GeoSAWIT/e-MSPO, keyed on MPOB licence number.
 - **422** — the payload is structurally valid JSON but fails a domain rule (e.g. checklist doesn't match expected categories, no matching land document rule, household not yet clearable for a pack).
 - Every error body is FastAPI's standard `{"detail": "<message>"}` shape.
 - Unhandled/unexpected exceptions fall through to FastAPI's default `500 {"detail": "Internal Server Error"}` — the underlying Python message is not exposed to the client in that case.
+
+## Evidence corrections
+
+All routes require a TAPAK admin account. A proposal includes a device-generated UUID, household ID, evidence kind, optional plot ID, proposed values, and a reason.
+
+| Method | Route | Purpose |
+|---|---|---|
+| POST | `/mills/{mill_id}/evidence-corrections` | Save a proposal for review. Retry with the same UUID after a failed connection. |
+| GET | `/mills/{mill_id}/evidence-corrections` | List proposals and review history for the selected mill. |
+| GET | `/mills/{mill_id}/evidence-corrections/{correction_id}` | Refresh review status as the submitter. |
+| PATCH | `/mills/{mill_id}/evidence-corrections/{correction_id}` | Approve or return a proposal as a different admin. Returning it requires a note. |
+
+Approval applies the change to current evidence and keeps previous values and the decision in history. Issued packs remain snapshots. Plot geometry changes are blocked when related verification already exists.

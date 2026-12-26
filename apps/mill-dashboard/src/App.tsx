@@ -1,3 +1,4 @@
+import EvidenceCorrections from "./components/EvidenceCorrections";
 import { Building2, FileCheck2, LogOut, Menu, RefreshCw, RotateCcw, Settings, Users, X } from "lucide-react";
 import { useState } from "react";
 
@@ -114,13 +115,13 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
       case "suppliers":
         return <SuppliersPage suppliers={data.suppliers} canInspect={user.role === "admin"} onSelectSupplier={setSelectedSupplierId} />;
       case "review":
-        return <ReviewQueuePage items={reviewQueue.items} loading={reviewQueue.loading} error={reviewQueue.error} onRetry={reviewQueue.retry} onSelectSupplier={setSelectedSupplierId} />;
+        return <ReviewQueuePage corrections={<EvidenceCorrections key={millId} millId={millId} userId={user.id} suppliers={data.suppliers} onReviewed={() => { retry(); reviewQueue.retry(); }} />} items={reviewQueue.items} loading={reviewQueue.loading} error={reviewQueue.error} onRetry={reviewQueue.retry} onSelectSupplier={setSelectedSupplierId} />;
       case "packs":
         return <EvidencePacksPage batches={data.batches} records={evidencePacks.records} loading={evidencePacks.loading} error={evidencePacks.pageError} onGenerate={evidencePacks.generate} onCreate={() => setCreatingBatch(true)} />;
       case "renewals":
         return <RenewalsPage suppliers={data.suppliers} renewals={data.renewals} />;
       default:
-        return <OverviewPage millName={millProfile.mill?.name ?? "this mill"} suppliers={data.suppliers} renewals={data.renewals} batches={data.batches} usingMocks={usesMockData} onViewSuppliers={() => openPage("suppliers")} />;
+        return <OverviewPage suppliers={data.suppliers} renewals={data.renewals} batches={data.batches} usingMocks={usesMockData} onViewSuppliers={() => openPage("suppliers")} />;
     }
   };
 

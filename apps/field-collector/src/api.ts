@@ -3,7 +3,7 @@ import type { HouseholdSummary, LandDocumentRule, LandType, MalaysiaState, Mill,
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
 const KEY = "tapak.field.session";
 export interface Session { token: string; expiresAt: string; email: string; }
-export class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
+export class ApiError extends Error { constructor(public status: number, message: string, public fields: string[] = []) { super(message); } }
 export function getSession(): Session | null {
   const raw = localStorage.getItem(KEY);
   if (!raw) return null;
@@ -15,9 +15,13 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const session = getSession();
   const response = await fetch(`${BASE}${path}`, { ...init, headers: { Accept: "application/json", ...(session ? { Authorization: `Bearer ${session.token}` } : {}), ...init?.headers } });
   if (!response.ok) {
-    const body = await response.json().catch(() => ({})) as { detail?: string | Array<{ msg: string }> };
+    const body = await response.json().catch(() => ({})) as { detail?: string | Array<{ msg: string; loc?: Array<string | number> }> };
     if (response.status === 401 && path !== "/auth/login") clearSession();
-    throw new ApiError(response.status, typeof body.detail === "string" ? body.detail : body.detail?.map((item) => item.msg).join("; ") || `Request failed (${response.status})`);
+    const fields = Array.isArray(body.detail)
+      ? body.detail.flatMap((item) => item.loc?.slice(1).map(String).filter((part) => !/^\d+$/.test(part)) ?? [])
+      : [];
+    throw new ApiError(response.status, typeof body.detail === "string" ? body.detail
+      : body.detail?.map((item) => item.msg).join("; ") || `Request failed (${response.status})`, fields);
   }
   return response.json() as Promise<T>;
 }

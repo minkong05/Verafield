@@ -1,24 +1,33 @@
-import { useState, type FormEvent } from "react";
-import { saveItem } from "./store";
-import type { OutboxItem, OutboxPayload } from "./types";
+import type { OutboxItem, OutboxKind, OutboxStatus } from "./types";
 
-interface Props { item: OutboxItem; onChanged: () => Promise<void>; }
-export default function OutboxRow({ item, onChanged }: Props) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(() => JSON.stringify(item.payload, null, 2));
-  const [message, setMessage] = useState("");
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setMessage("");
-    try {
-      const payload = JSON.parse(draft) as unknown;
-      if (typeof payload !== "object" || payload === null || Array.isArray(payload)) throw new Error("Record data must be an object.");
-      await saveItem({ ...item, payload: payload as OutboxPayload, status: "queued", error: undefined });
-      setEditing(false); await onChanged();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save corrections."); }
-  }
-  return <li><strong>{item.kind}</strong> · {item.status} · {item.id.slice(0, 8)}{item.resultStatus && <> · {item.resultStatus}</>}
-    {item.error && <p role="alert">{item.error}</p>}
-    {item.status === "conflict" && <p>This record already exists on the server. Ask an admin to reconcile it before continuing.</p>}
-    {item.status === "error" && <><button className="secondary" type="button" onClick={() => setEditing((value) => !value)}>{editing ? "Close correction" : "Correct record"}</button>{editing && <form onSubmit={save}><label>Record fields<textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={10} spellCheck={false} /></label><p>Keep the captured times unchanged unless they were entered incorrectly.</p><button type="submit">Save correction for retry</button>{message && <p role="alert">{message}</p>}</form>}</>}
+export const evidenceNames: Record<OutboxKind, string> = {
+  household: "Household", gap: "Gap checklist", land: "Land ownership",
+  labour: "Labour declaration", consent: "Consent", plot: "Plot", field: "Field check",
+};
+
+export const syncLabels: Record<OutboxStatus, string> = {
+  draft: "Draft", queued: "Saved on this device", syncing: "Syncing",
+  synced: "Synced", conflict: "Already on server", error: "Needs correction",
+};
+
+export default function OutboxRow({ item, onEdit }: {
+  item: OutboxItem;
+  onEdit: (item: OutboxItem) => void;
+}) {
+  const review = item.correction?.review;
+  const status = review === "pending" ? "Awaiting review"
+    : review === "approved" ? "Correction approved"
+    : review === "rejected" ? "Correction rejected"
+    : syncLabels[item.status];
+  const canEdit = ["synced", "error", "conflict", "queued"].includes(item.status)
+    && review !== "pending";
+
+  return <li>
+    <strong>{evidenceNames[item.kind]}</strong> · {status}
+    {item.waitingFor && <p>Waiting for {item.waitingFor} to sync.</p>}
+    {(item.error || item.correction?.reviewNote) && <p>{item.error ?? item.correction?.reviewNote}</p>}
+    {canEdit && <button className="secondary" type="button" onClick={() => onEdit(item)}>
+      {item.status === "synced" || item.status === "conflict" ? "Propose correction" : "Edit record"}
+    </button>}
   </li>;
 }

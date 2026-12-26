@@ -3,7 +3,6 @@ import { ArrowRight, Clock3, PackageCheck, ShieldCheck, Snowflake, Users } from 
 import type { Batch, MillDashboardStatus, MillDashboardSupplier, RenewalStatus } from "../types/api";
 
 interface OverviewPageProps {
-  millName: string;
   suppliers: MillDashboardSupplier[];
   renewals: RenewalStatus[];
   batches: Batch[];
@@ -25,7 +24,7 @@ const formatDate = (value: string) =>
     new Date(value),
   );
 
-function OverviewPage({ millName, suppliers, renewals, batches, usingMocks, onViewSuppliers }: OverviewPageProps) {
+function OverviewPage({ suppliers, renewals, batches, usingMocks, onViewSuppliers }: OverviewPageProps) {
   const counts = suppliers.reduce(
     (result, supplier) => {
       result[supplier.status] += 1;
@@ -45,9 +44,6 @@ function OverviewPage({ millName, suppliers, renewals, batches, usingMocks, onVi
         <div>
           <p className="eyebrow">Mill workspace</p>
           <h1>Overview</h1>
-          <p className="text-muted">
-            Supplier compliance and evidence preparation for {millName}.
-          </p>
         </div>
         <span className="data-source-note">{usingMocks ? "Development preview data" : "Live backend data"}</span>
       </header>
