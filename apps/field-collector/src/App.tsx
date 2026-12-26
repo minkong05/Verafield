@@ -7,6 +7,8 @@ import {
 import { prepareVisit, ruleKeys } from "./offline";
 import { syncOutbox } from "./sync";
 import CaptureForms from "./CaptureForms";
+import { DraftLoader, useFormDraft } from "./DraftForm";
+import type { FormDraft } from "./store";
 import OutboxRow, { syncLabels } from "./OutboxRow";
 import type { HouseholdCreate, HouseholdSummary, Mill, OutboxItem, PlotRecord, UUID, User } from "./types";
 
@@ -184,7 +186,7 @@ export default function App() {
     }
   }
 
-  async function addHousehold(event: FormEvent<HTMLFormElement>) {
+  async function addHousehold(event: FormEvent<HTMLFormElement>, draftKey: string) {
     event.preventDefault();
     const form = event.currentTarget; const data = new FormData(form);
     const payload: HouseholdCreate = { name: String(data.get("name")), postal_address: String(data.get("postal_address")), email: String(data.get("email")), district: String(data.get("district")) };
@@ -194,14 +196,14 @@ export default function App() {
       const reason = String(data.get("reason") ?? "").trim();
       if (!reason) { setMessage("Enter a reason for the correction."); return; }
       if (edit.correction && edit.status !== "synced") {
-        await saveItem({ ...edit, payload, status: "queued", error: undefined, correction: { ...edit.correction, reason } });
+        await saveItem({ ...edit, payload, status: "queued", error: undefined, correction: { ...edit.correction, reason } }, draftKey);
       } else {
-        await queue(millId, "household", localId, payload, undefined, { reason, sourceId: edit.correction?.sourceId ?? edit.id });
+        await queue(millId, "household", localId, payload, undefined, { reason, sourceId: edit.correction?.sourceId ?? edit.id }, draftKey);
       }
     } else if (edit) {
-      await saveItem({ ...edit, payload, status: "queued", error: undefined });
+      await saveItem({ ...edit, payload, status: "queued", error: undefined }, draftKey);
     } else {
-      await queue(millId, "household", localId, payload);
+      await queue(millId, "household", localId, payload, undefined, undefined, draftKey);
     }
     setEditing(null);
     form.reset();
@@ -331,7 +333,7 @@ export default function App() {
       <section className="field-panel">
         {adding ? <>
           <h2>Add household</h2>
-          <HouseholdForm onSubmit={addHousehold} onCancel={() => setAdding(false)} />
+          <HouseholdDraft email={session.email} millId={millId} onSubmit={addHousehold} onCancel={() => setAdding(false)} />
         </> : <>
           <div className="section-heading">
             <h2>Find a household</h2>
@@ -364,7 +366,7 @@ export default function App() {
       </div>
       <p>{pending} to send or fix{lastSync && ` · Last checked at ${lastSync}`}</p>
       {editing && <div className="correction-editor" ref={editorRef} tabIndex={-1} key={editing.id}>
-        {editing.kind === "household" ? <HouseholdForm edit={editing} onSubmit={addHousehold} onCancel={() => setEditing(null)} /> :
+        {editing.kind === "household" ? <HouseholdDraft email={session.email} millId={millId} edit={editing} onSubmit={addHousehold} onCancel={() => setEditing(null)} /> :
           <CaptureForms millId={millId} householdId={editing.localHouseholdId} email={session.email}
             items={items} plots={[]} onSaved={refresh} edit={editing} onCancel={() => setEditing(null)} />}
       </div>}
@@ -375,22 +377,51 @@ export default function App() {
   </main>;
 }
 
-function HouseholdForm({ edit, onSubmit, onCancel }: {
+interface HouseholdFormProps {
   edit?: OutboxItem;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  onSubmit: (event: FormEvent<HTMLFormElement>, draftKey: string) => Promise<void>;
   onCancel?: () => void;
+}
+
+function HouseholdDraft({ email, millId, ...props }: HouseholdFormProps & { email: string; millId: UUID }) {
+  const draftKey = JSON.stringify([email, millId, "household", props.edit?.id]);
+  return <DraftLoader key={draftKey} draftKey={draftKey}>
+    {(initial) => <HouseholdForm {...props} initial={initial} draftKey={draftKey} />}
+  </DraftLoader>;
+}
+
+function HouseholdForm({ edit, onSubmit, onCancel, initial, draftKey }: HouseholdFormProps & {
+  initial?: FormDraft; draftKey: string;
 }) {
+  const draft = useFormDraft(draftKey, initial);
+  const saving = useRef(false);
+  const [message, setMessage] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving.current) return;
+    saving.current = true;
+    setMessage("");
+    try {
+      await onSubmit(event, draftKey);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not save household.");
+    } finally {
+      saving.current = false;
+    }
+  }
   const values = edit?.payload as HouseholdCreate | undefined;
   const needsReason = edit?.status === "synced" || edit?.status === "conflict" || !!edit?.correction;
-  return <form onSubmit={onSubmit}>
+  return <form ref={draft.form} onSubmit={submit} onChange={() => { if (!saving.current) draft.save(); }}>
     {edit && <h3>Edit household</h3>}
     {edit?.error && <p role="alert">{edit.error}</p>}
-    <label>Name<input name="name" aria-invalid={edit?.invalidFields?.includes("name")} defaultValue={values?.name} required /></label>
-    <label>Postal address<input name="postal_address" aria-invalid={edit?.invalidFields?.includes("postal_address")} defaultValue={values?.postal_address} required /></label>
-    <label>Email<input name="email" type="email" aria-invalid={edit?.invalidFields?.includes("email")} defaultValue={values?.email} required /></label>
-    <label>District<input name="district" aria-invalid={edit?.invalidFields?.includes("district")} defaultValue={values?.district} required /></label>
-    {needsReason && <label>Reason for correction<textarea name="reason" maxLength={1000} required /></label>}
+    <label>Name<input name="name" aria-invalid={edit?.invalidFields?.includes("name")} defaultValue={draft.value("name", values?.name)} required /></label>
+    <label>Postal address<input name="postal_address" aria-invalid={edit?.invalidFields?.includes("postal_address")} defaultValue={draft.value("postal_address", values?.postal_address)} required /></label>
+    <label>Email<input name="email" type="email" aria-invalid={edit?.invalidFields?.includes("email")} defaultValue={draft.value("email", values?.email)} required /></label>
+    <label>District<input name="district" aria-invalid={edit?.invalidFields?.includes("district")} defaultValue={draft.value("district", values?.district)} required /></label>
+    {needsReason && <label>Reason for correction<textarea name="reason" defaultValue={draft.value("reason", edit?.correction?.reason)} maxLength={1000} required /></label>}
     {onCancel && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
     <button>{needsReason ? "Save correction" : "Save household"}</button>
+    {(message || draft.status) && <p role="status">{message || draft.status}</p>}
   </form>;
 }

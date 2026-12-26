@@ -17,15 +17,39 @@ it("persists offline records and syncs them in parent order without changing cap
   await queue(mill, "household", household, { name: "Test", postal_address: "Address", email: "a@example.test", district: "District" });
   expect((await listOutbox(mill)).length).toBe(3);
   await syncOutbox(mill);
-  expect(calls.map((call) => call.path)).toEqual([
-    "/api/mills/mill-test/households",
-    "/api/mills/mill-test/households/server-household/plots",
-    "/api/mills/mill-test/households/server-household/plots/server-plot/field-verification-check",
-  ]);
-  expect(calls[1].body.collected_at).toBe("2026-01-02T02:00:00Z");
-  expect(calls[2].body.photo_taken_at).toBe("2026-01-02T03:05:06Z");
+  expect(calls.map((call) => call.path)).toEqual(Array(3).fill("/api/mills/mill-test/field-submissions"));
+  expect(calls.map((call) => call.body.kind)).toEqual(["household", "plot", "field"]);
+  expect(calls[1].body).toMatchObject({
+    household_id: "server-household", payload: { collected_at: "2026-01-02T02:00:00Z" },
+  });
+  expect(calls[2].body).toMatchObject({
+    household_id: "server-household", plot_id: "server-plot", payload: { photo_taken_at: "2026-01-02T03:05:06Z" },
+  });
   expect((await listOutbox(mill)).every((item) => item.status === "synced")).toBe(true);
   vi.unstubAllGlobals();
+});
+
+it("retries an unconfirmed submission with the original ID and payload", async () => {
+  vi.stubGlobal("localStorage", { getItem: () => null });
+  const fetchMock = vi.fn()
+    .mockRejectedValueOnce(new TypeError("Response lost"))
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ id: "server-household" }) });
+  vi.stubGlobal("fetch", fetchMock);
+  const mill = "unconfirmed-mill";
+  const item = await queue(mill, "household", "local-household", {
+    name: "Retry", postal_address: "Address", email: "a@example.test", district: "Miri",
+  });
+
+  try {
+    await syncOutbox(mill);
+    expect((await listOutbox(mill))[0]).toMatchObject({ status: "queued", attempted: true });
+    await syncOutbox(mill);
+    expect(fetchMock.mock.calls[1]).toEqual(fetchMock.mock.calls[0]);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ id: item.id, payload: item.payload });
+    expect((await listOutbox(mill))[0]).toMatchObject({ status: "synced", serverId: "server-household" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("stops retrying a create-once conflict", async () => {

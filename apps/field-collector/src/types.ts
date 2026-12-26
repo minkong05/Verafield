@@ -20,7 +20,7 @@ export interface LandDocumentRule { rule_version: string; state: MalaysiaState; 
 export type OutboxKind = "household" | "gap" | "land" | "labour" | "consent" | "plot" | "field";
 export type OutboxStatus = "draft" | "queued" | "syncing" | "synced" | "conflict" | "error";
 export type OutboxPayload = HouseholdCreate | GapAssessmentCreate | LandOwnershipAssessmentCreate | LabourDeclarationCreate | ConsentRecordCreate | PlotCreate | FieldVerificationCheckCreate;
-export interface OutboxItem { id: UUID; millId: UUID; kind: OutboxKind; localHouseholdId: UUID; localPlotId?: UUID; payload: OutboxPayload; status: OutboxStatus; error?: string; invalidFields?: string[]; serverId?: UUID; resultStatus?: string; createdAt: string; correction?: CorrectionState; waitingFor?: "household" | "plot"; }
+export interface OutboxItem { id: UUID; millId: UUID; kind: OutboxKind; localHouseholdId: UUID; localPlotId?: UUID; payload: OutboxPayload; status: OutboxStatus; attempted?: boolean; error?: string; invalidFields?: string[]; serverId?: UUID; resultStatus?: string; createdAt: string; correction?: CorrectionState; waitingFor?: "household" | "plot"; }
 
 export interface CorrectionState {
   reason: string;

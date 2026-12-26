@@ -20,6 +20,7 @@ export default function OutboxRow({ item, onEdit }: {
     : review === "rejected" ? "Returned"
     : syncLabels[item.status];
   const canEdit = ["synced", "error", "conflict", "queued"].includes(item.status)
+    && !(item.status === "queued" && item.attempted)
     && review !== "pending";
 
   const tone = review === "rejected" || item.status === "error" || item.status === "conflict"
@@ -32,6 +33,7 @@ export default function OutboxRow({ item, onEdit }: {
     </div>
     {item.waitingFor && <p>Waiting for {item.waitingFor} to sync.</p>}
     {(item.error || item.correction?.reviewNote) && <p>{item.error ?? item.correction?.reviewNote}</p>}
+    {item.status === "queued" && item.attempted && <p>Sync again to confirm this record.</p>}
     {canEdit && <button className="secondary" type="button" onClick={() => onEdit(item)}>
       {item.status === "synced" || item.status === "conflict" ? "Propose correction" : "Edit record"}
     </button>}
