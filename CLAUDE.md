@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 TAPAK: an EUDR (EU Deforestation Regulation) upstream evidence-preparation service for independent oil-palm smallholders in Sabah and Sarawak, Malaysia. `docs/business_plan.md` has the full pitch, `docs/tech.md` (§6) is the technical-feasibility writeup this repo is scaffolded from, `docs/eudr.md` is the consolidated regulation text, and `docs/roadmap/00-overview.md` is the MVP build order this codebase should track.
 
-The repo is a monorepo: `apps/` (two deployables), `backend/` (one API service), `packages/` (shared types). `backend/` and `packages/shared_types/` are the only Python code. `apps/mill-dashboard` is now a real React + TypeScript + Vite SPA (feature 07's UI — see the frontend note below before touching it); `apps/field-collector` is still README-only with no chosen stack. Under `backend/services/` and `backend/db/`, `gap_assessment` (roadmap feature 01), `rules_engine` (feature 02), `labour_declaration` (feature 03), `verification_engine` (feature 04's deforestation check plus feature 05's Five-Point Field Check), `evidence_pack` (feature 06), `dashboard` (feature 07), `national_integration` (feature 08), `renewal` (feature 09), `mill` (feature 10) and `auth` (feature 11) are implemented end-to-end. Check each folder's README before assuming an interface exists.
+The repo is a monorepo: `apps/` (two deployables), `backend/` (one API service), `packages/` (shared types). `backend/` and `packages/shared_types/` are the only Python code. `apps/mill-dashboard` is now a real React + TypeScript + Vite SPA (feature 07's UI — see the frontend note below before touching it); `apps/field-collector` is a React + TypeScript + Vite PWA with an IndexedDB outbox foundation; Phase 3 capture screens cover Gap, Land, Labour, Consent, Plot, and Field checks. Under `backend/services/` and `backend/db/`, `gap_assessment` (roadmap feature 01), `rules_engine` (feature 02), `labour_declaration` (feature 03), `verification_engine` (feature 04's deforestation check plus feature 05's Five-Point Field Check), `evidence_pack` (feature 06), `dashboard` (feature 07), `national_integration` (feature 08), `renewal` (feature 09), `mill` (feature 10) and `auth` (feature 11) are implemented end-to-end. Check each folder's README before assuming an interface exists.
 
 ## Commands
 
@@ -55,12 +55,12 @@ curl http://localhost:8000/health   # {"status":"ok"}
 # Migrations are NOT applied automatically on container start — run the alembic upgrade
 # command above once after `--build` and again after every new migration lands.
 
-# Frontend (apps/mill-dashboard only — field-collector has no stack)
+# Frontends (mill-dashboard and field-collector)
 cd apps/mill-dashboard && npm install
 cp .env.example .env            # VITE_USE_MOCKS=true by default, so no backend needed
 npm run dev                     # Vite dev server, proxies /api -> localhost:8000
 npm run build                   # tsc -b && vite build — the only check this app has
-# There is no frontend test runner, no ESLint, and it is in neither docker-compose.yml nor CI.
+# Frontend builds run in CI for both apps.
 # `npm run build` is therefore the whole gate; run it after any change under apps/mill-dashboard.
 ```
 
@@ -88,7 +88,7 @@ Before opening a PR: `ruff check .` clean, `ruff format .` run, `pytest` passes,
 
 **`packages/shared_types/`:** the lowest-level package (depends on nothing) — wire/API shapes shared by both apps and the backend, mirroring `backend/db`'s core entities (Household, Plot, Document, Consent, VerificationResult, EvidencePack) so the three codebases don't drift on what a record looks like. Implemented so far (features 01–11): `enums.py` (`EvidenceCategory`, `GapStatus`, `MalaysiaState`, `LandType`, `DocumentType`, `LandOwnershipStatus`, `SignatureMethod`, `DeforestationStatus`, `FieldVerificationStatus`, `NoMixingStatus`, `MillDashboardStatus`, `UserRole`), `mill.py` (the only schema in the package with **no `mill_id` field** — `id` is the mill id), `auth.py` (`User` declares its fields explicitly rather than mirroring the ORM row, so `from_attributes` can never surface `password_hash`), `household.py` (`HouseholdCreate` now requires `postal_address`/`email`/`district`, added for feature 06's Annex II mapping), `gap_assessment.py`, `rules_engine.py`, `labour_declaration.py`, `plot.py`, `verification_engine.py`, `evidence_pack.py`, `dashboard.py` (`MillDashboardSupplier` — manually constructed, not `from_attributes`, since dashboard status has no single backing ORM row).
 
-**`apps/mill-dashboard/`:** React 19 + TypeScript + Vite SPA, five pages (Overview, Suppliers, Review queue, Evidence packs, Renewals) layered `src/api/` → `src/hooks/` → `src/pages/`. **It predates Feature 11 and has no auth**: `src/api/client.ts` sends no `Authorization` header and the tenant comes from a `VITE_MILL_ID` env var rather than a token, so live mode (`VITE_USE_MOCKS=false`) currently 401s on every call — mock mode is the default and the only working path until the app grows a login. `created_by`/`generated_by` are likewise hardcoded to the string `Mill dashboard analyst`. Three of its shapes exist only because a backend route doesn't: the review queue is derived client-side from the per-household verification GETs (no review-queue route), Create Batch loads plots by requesting each supplier's detail in turn (no mill-wide plots route), and household email/postal address can't be shown in live mode (no household-detail GET). Its response conventions: a `404` on an *optional* household record means "not collected", not an error; a `422` from pack generation means "Blocked", since the backend refuses packs containing uncleared households. Check `apps/mill-dashboard/README.md`'s "Known backend dependencies" before assuming any of this is still true.
+**`apps/mill-dashboard/`:** React + TypeScript + Vite SPA with bearer login, admin mill selection, mill and user management, supplier details, and deforestation/yield/national check entry. Pack output includes JSON and GeoJSON downloads. Optional evidence GETs treat 404 as not collected. See `apps/mill-dashboard/README.md` for live-mode backend dependencies. `apps/field-collector/` is the Phase 2 PWA foundation with cached mills/rules and dependency-ordered IndexedDB outbox; Phase 3 capture screens are implemented; end-to-end browser verification is pending.
 
 ## Working with the roadmap docs
 

@@ -50,12 +50,11 @@ def create_household(db: Session, mill_id: uuid.UUID, payload: HouseholdCreate) 
     return household
 
 
-def get_household(db: Session, mill_id: uuid.UUID, household_id: uuid.UUID) -> Household:
-    household = (
-        db.query(Household)
-        .filter(Household.id == household_id, Household.mill_id == mill_id)
-        .one_or_none()
-    )
+def get_household(
+    db: Session, mill_id: uuid.UUID, household_id: uuid.UUID, *, lock: bool = False
+) -> Household:
+    query = db.query(Household).filter(Household.id == household_id, Household.mill_id == mill_id)
+    household = (query.with_for_update() if lock else query).one_or_none()
     if household is None:
         raise HouseholdNotFoundError(f"household {household_id} not found for mill {mill_id}")
     return household

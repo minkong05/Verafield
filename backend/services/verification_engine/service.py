@@ -1,5 +1,6 @@
 import math
 import uuid
+from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
 
@@ -19,7 +20,7 @@ from packages.shared_types.enums import (
     FieldVerificationStatus,
     LandOwnershipStatus,
 )
-from packages.shared_types.plot import PlotCreate
+from packages.shared_types.plot import MillPlotSummary, PlotBlocker, PlotCreate
 from packages.shared_types.verification_engine import (
     DeforestationCheckCreate,
     FieldVerificationCheckCreate,
@@ -97,6 +98,10 @@ def list_plots(db: Session, mill_id: uuid.UUID, household_id: uuid.UUID) -> list
     )
 
 
+def list_mill_plots(db: Session, mill_id: uuid.UUID) -> list[Plot]:
+    return db.query(Plot).filter(Plot.mill_id == mill_id).order_by(Plot.created_at).all()
+
+
 def get_plot(db: Session, mill_id: uuid.UUID, household_id: uuid.UUID, plot_id: uuid.UUID) -> Plot:
     get_household(db, mill_id, household_id)  # 404s if this household isn't this mill's
     plot = (
@@ -121,56 +126,81 @@ def get_plot_by_id(db: Session, mill_id: uuid.UUID, plot_id: uuid.UUID) -> Plot:
     return plot
 
 
-def household_is_cleared(db: Session, mill_id: uuid.UUID, household_id: uuid.UUID) -> bool:
-    """The Feature 06 generation gate. True only if every plot belonging to
-    the household has a COMPLIANT DeforestationCheck and a CLEARED
-    FieldVerificationCheck, the household itself has a CLEARED
-    YieldLicenceCheck, and a CLEARED LandOwnershipAssessment — the literal
-    source of the assembled pack's Art 9(1)(h) legality-evidence field. A
-    plot with no check row at all counts as unresolved, not cleared by
-    omission."""
-    plots = db.query(Plot).filter(Plot.household_id == household_id, Plot.mill_id == mill_id).all()
+def _plot_blockers(
+    db: Session, mill_id: uuid.UUID, plots: list[Plot], households: set[uuid.UUID]
+) -> dict[uuid.UUID, list[PlotBlocker]]:
+    """Use the same check criteria for batch selection and evidence pack generation."""
+    if not households:
+        return {}
+    plot_ids = [plot.id for plot in plots]
+
+    def cleared_ids(model, key, ids, status):
+        return {
+            value
+            for (value,) in db.query(key)
+            .filter(model.mill_id == mill_id, key.in_(ids), model.status == status)
+            .all()
+        }
+
+    land = cleared_ids(
+        LandOwnershipAssessment,
+        LandOwnershipAssessment.household_id,
+        households,
+        LandOwnershipStatus.CLEARED,
+    )
+    yield_licence = cleared_ids(
+        YieldLicenceCheck,
+        YieldLicenceCheck.household_id,
+        households,
+        FieldVerificationStatus.CLEARED,
+    )
+    imagery = cleared_ids(
+        DeforestationCheck, DeforestationCheck.plot_id, plot_ids, DeforestationStatus.COMPLIANT
+    )
+    field = cleared_ids(
+        FieldVerificationCheck,
+        FieldVerificationCheck.plot_id,
+        plot_ids,
+        FieldVerificationStatus.CLEARED,
+    )
+    household_plots: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
     for plot in plots:
-        deforestation_check = (
-            db.query(DeforestationCheck)
-            .filter(DeforestationCheck.plot_id == plot.id, DeforestationCheck.mill_id == mill_id)
-            .one_or_none()
-        )
-        if (
-            deforestation_check is None
-            or deforestation_check.status != DeforestationStatus.COMPLIANT
-        ):
-            return False
+        household_plots[plot.household_id].add(plot.id)
 
-        field_check = (
-            db.query(FieldVerificationCheck)
-            .filter(
-                FieldVerificationCheck.plot_id == plot.id, FieldVerificationCheck.mill_id == mill_id
-            )
-            .one_or_none()
-        )
-        if field_check is None or field_check.status != FieldVerificationStatus.CLEARED:
-            return False
+    result: dict[uuid.UUID, list[PlotBlocker]] = {}
+    for household_id in households:
+        blockers: list[PlotBlocker] = []
+        if household_id not in land:
+            blockers.append("land")
+        if household_plots[household_id] - imagery:
+            blockers.append("deforestation")
+        if household_plots[household_id] - field:
+            blockers.append("field")
+        if household_id not in yield_licence:
+            blockers.append("yield_licence")
+        result[household_id] = blockers
+    return result
 
-    yield_check = (
-        db.query(YieldLicenceCheck)
-        .filter(
-            YieldLicenceCheck.household_id == household_id, YieldLicenceCheck.mill_id == mill_id
-        )
-        .one_or_none()
-    )
-    if yield_check is None or yield_check.status != FieldVerificationStatus.CLEARED:
-        return False
 
-    land_ownership = (
-        db.query(LandOwnershipAssessment)
-        .filter(
-            LandOwnershipAssessment.household_id == household_id,
-            LandOwnershipAssessment.mill_id == mill_id,
+def list_mill_plot_readiness(db: Session, mill_id: uuid.UUID) -> list[MillPlotSummary]:
+    plots = list_mill_plots(db, mill_id)
+    blockers = _plot_blockers(db, mill_id, plots, {plot.household_id for plot in plots})
+    return [
+        MillPlotSummary(
+            id=plot.id,
+            mill_id=plot.mill_id,
+            household_id=plot.household_id,
+            area_ha=plot.area_ha,
+            blockers=blockers[plot.household_id],
         )
-        .one_or_none()
-    )
-    return land_ownership is not None and land_ownership.status == LandOwnershipStatus.CLEARED
+        for plot in plots
+    ]
+
+
+def household_is_cleared(db: Session, mill_id: uuid.UUID, household_id: uuid.UUID) -> bool:
+    """Every plot and the household checks must clear before issuing a pack."""
+    plots = db.query(Plot).filter(Plot.household_id == household_id, Plot.mill_id == mill_id).all()
+    return not _plot_blockers(db, mill_id, plots, {household_id})[household_id]
 
 
 def compute_status(
@@ -204,6 +234,7 @@ def create_deforestation_check(
     plot_id: uuid.UUID,
     payload: DeforestationCheckCreate,
 ) -> DeforestationCheck:
+    get_household(db, mill_id, household_id, lock=True)
     plot = get_plot(db, mill_id, household_id, plot_id)
 
     existing = (
@@ -285,27 +316,7 @@ def compute_yield_licence_status(
     return FieldVerificationStatus.CLEARED
 
 
-def create_field_verification_check(
-    db: Session,
-    mill_id: uuid.UUID,
-    household_id: uuid.UUID,
-    plot_id: uuid.UUID,
-    payload: FieldVerificationCheckCreate,
-) -> FieldVerificationCheck:
-    plot = get_plot(db, mill_id, household_id, plot_id)
-
-    existing = (
-        db.query(FieldVerificationCheck)
-        .filter(
-            FieldVerificationCheck.plot_id == plot.id, FieldVerificationCheck.mill_id == mill_id
-        )
-        .one_or_none()
-    )
-    if existing is not None:
-        raise FieldVerificationCheckAlreadyExistsError(
-            f"field verification check already exists for plot {plot_id}"
-        )
-
+def field_verification_results(plot: Plot, payload: FieldVerificationCheckCreate) -> dict:
     checkin_distance = _haversine_distance_m(
         payload.gnss_checkin_lat, payload.gnss_checkin_lon, plot.centroid_lat, plot.centroid_lon
     )
@@ -324,6 +335,36 @@ def create_field_verification_check(
 
     status = compute_field_verification_status(checkin_mismatch, photo_mismatch, area_mismatch)
 
+    return {
+        "checkin_mismatch": checkin_mismatch,
+        "photo_mismatch": photo_mismatch,
+        "area_mismatch": area_mismatch,
+        "status": status,
+    }
+
+
+def create_field_verification_check(
+    db: Session,
+    mill_id: uuid.UUID,
+    household_id: uuid.UUID,
+    plot_id: uuid.UUID,
+    payload: FieldVerificationCheckCreate,
+) -> FieldVerificationCheck:
+    get_household(db, mill_id, household_id, lock=True)
+    plot = get_plot(db, mill_id, household_id, plot_id)
+
+    existing = (
+        db.query(FieldVerificationCheck)
+        .filter(
+            FieldVerificationCheck.plot_id == plot.id, FieldVerificationCheck.mill_id == mill_id
+        )
+        .one_or_none()
+    )
+    if existing is not None:
+        raise FieldVerificationCheckAlreadyExistsError(
+            f"field verification check already exists for plot {plot_id}"
+        )
+
     check = FieldVerificationCheck(
         mill_id=mill_id,
         plot_id=plot.id,
@@ -334,10 +375,7 @@ def create_field_verification_check(
         photo_lon=payload.photo_lon,
         photo_taken_at=payload.photo_taken_at,
         title_area_ha=payload.title_area_ha,
-        checkin_mismatch=checkin_mismatch,
-        photo_mismatch=photo_mismatch,
-        area_mismatch=area_mismatch,
-        status=status,
+        **field_verification_results(plot, payload),
         recorded_by=payload.recorded_by,
     )
     db.add(check)
@@ -367,7 +405,7 @@ def get_field_verification_check(
 def create_yield_licence_check(
     db: Session, mill_id: uuid.UUID, household_id: uuid.UUID, payload: YieldLicenceCheckCreate
 ) -> YieldLicenceCheck:
-    household = get_household(db, mill_id, household_id)
+    household = get_household(db, mill_id, household_id, lock=True)
 
     existing = (
         db.query(YieldLicenceCheck)

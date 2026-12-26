@@ -24,7 +24,7 @@ function LoginPage({ error, submitting, onSubmit }: LoginPageProps) {
         <ThemeToggle />
       </header>
       <section className="auth-card">
-        <div><p className="eyebrow">Mill dashboard</p><h1>Sign in</h1><p className="text-muted">Use the account provided by your TAPAK administrator.</p></div>
+        <div><h1>Sign in</h1></div>
         <form className="auth-form" onSubmit={submit}>
           <label><span>Email</span><input name="email" type="email" autoComplete="email" required autoFocus /></label>
           <label><span>Password</span><input name="password" type="password" minLength={12} autoComplete="current-password" required /></label>

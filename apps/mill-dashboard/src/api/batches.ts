@@ -1,4 +1,4 @@
-import type { Batch, BatchCreateInput, UUID } from "../types/api";
+import type { Batch, BatchCreateInput, MillPlotSummary, UUID } from "../types/api";
 import { apiRequest } from "./client";
 
 export function createBatch(millId: UUID, payload: BatchCreateInput): Promise<Batch> {
@@ -7,4 +7,8 @@ export function createBatch(millId: UUID, payload: BatchCreateInput): Promise<Ba
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+}
+
+export function getMillPlots(millId: UUID): Promise<MillPlotSummary[]> {
+  return apiRequest(`/mills/${millId}/plots`);
 }

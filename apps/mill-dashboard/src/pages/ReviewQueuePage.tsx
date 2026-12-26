@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 
 import PageState from "../components/PageState";
@@ -5,6 +6,7 @@ import type { UUID } from "../types/api";
 import type { ReviewItem } from "../types/ui";
 
 interface ReviewQueuePageProps {
+  corrections: ReactNode;
   items: ReviewItem[];
   loading: boolean;
   error: string | null;
@@ -12,25 +14,22 @@ interface ReviewQueuePageProps {
   onSelectSupplier: (householdId: UUID) => void;
 }
 
-function ReviewQueuePage({ items, loading, error, onRetry, onSelectSupplier }: ReviewQueuePageProps) {
+function ReviewQueuePage({ corrections, items, loading, error, onRetry, onSelectSupplier }: ReviewQueuePageProps) {
   return (
     <>
       <header className="page-heading">
         <div>
-          <p className="eyebrow">Analyst worklist</p>
           <h1>Review queue</h1>
-          <p className="text-muted">
-            A frontend view composed from unresolved verification and renewal results.
-          </p>
+
         </div>
-        <span className="data-source-note">Derived from verification responses</span>
       </header>
 
+      {corrections}
       <section className="data-panel">
         <header className="data-panel__header">
           <div>
             <h2>Open items</h2>
-            <p>{items.length} records require analyst attention.</p>
+            {!loading && !error && <p>{items.length} open</p>}
           </div>
         </header>
         {loading ? <PageState kind="loading" message="Checking supplier compliance records." /> : error ? <PageState kind="error" message={error} onRetry={onRetry} /> : items.length === 0 ? <PageState kind="empty" message="All supplier checks are currently clear." /> : <div className="review-list">

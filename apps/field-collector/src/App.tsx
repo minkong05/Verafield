@@ -1,0 +1,427 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { ApiError, clearSession, getSession, households, login, me, mills, plots, rule, type Session } from "./api";
+import {
+  cacheHouseholds, cacheMills, cachePlots, cachedHouseholds, cachedMills, cachedPlots,
+  cachedRules, cachedVisit, listOutbox, queue, saveItem, serverId, type OfflineVisit,
+} from "./store";
+import { prepareVisit, ruleKeys } from "./offline";
+import { syncOutbox } from "./sync";
+import CaptureForms from "./CaptureForms";
+import { DraftLoader, useFormDraft } from "./DraftForm";
+import type { FormDraft } from "./store";
+import OutboxRow, { syncLabels } from "./OutboxRow";
+import type { HouseholdCreate, HouseholdSummary, Mill, OutboxItem, PlotRecord, UUID, User } from "./types";
+
+type Step = "mill" | "households" | "capture" | "sync";
+const MILL_KEY = "tapak.field.mill";
+
+export default function App() {
+  const [session, setSession] = useState<Session | null>(getSession);
+  const [user, setUser] = useState<User | null>(null);
+  const [millList, setMillList] = useState<Mill[]>([]);
+  const [millId, setMillId] = useState<UUID>(localStorage.getItem(MILL_KEY) ?? "");
+  const activeMill = useRef(millId);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const [editing, setEditing] = useState<OutboxItem | null>(null);
+  const [items, setItems] = useState<OutboxItem[]>([]);
+  const [householdList, setHouseholdList] = useState<HouseholdSummary[]>([]);
+  const [selectedHouseholdId, setSelectedHouseholdId] = useState<UUID>("");
+  const [plotList, setPlotList] = useState<PlotRecord[]>([]);
+  const [step, setStep] = useState<Step>(() => millId ? "households" : "mill");
+  const [search, setSearch] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [prepared, setPrepared] = useState<{ millId: UUID; visit?: OfflineVisit; rules: number }>();
+  const [appCached, setAppCached] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [loadingMills, setLoadingMills] = useState(false);
+  const [loadingDirectory, setLoadingDirectory] = useState(false);
+  const [directoryError, setDirectoryError] = useState("");
+  const [online, setOnline] = useState(navigator.onLine);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [lastSync, setLastSync] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    const [outbox, directory, visit, rules] = await Promise.all([
+      listOutbox(millId), cachedHouseholds(millId), cachedVisit(millId), cachedRules(),
+    ]);
+    const ruleCount = ruleKeys.filter(({ state, type }) =>
+      rules.some((entry) => entry.state === state && entry.land_type === type),
+    ).length;
+    if (activeMill.current !== millId) return;
+    setItems(outbox);
+    setHouseholdList(directory);
+    setPrepared({ millId, visit, rules: ruleCount });
+  }, [millId]);
+
+  useEffect(() => {
+    if (editing) editorRef.current?.focus();
+  }, [editing]);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const check = () => setAppCached(Boolean(navigator.serviceWorker.controller));
+    check();
+    navigator.serviceWorker.addEventListener("controllerchange", check);
+    return () => navigator.serviceWorker.removeEventListener("controllerchange", check);
+  }, []);
+
+  useEffect(() => {
+    const change = () => setOnline(navigator.onLine);
+    window.addEventListener("online", change); window.addEventListener("offline", change);
+    return () => { window.removeEventListener("online", change); window.removeEventListener("offline", change); };
+  }, []);
+  const reloadMills = useCallback(async () => {
+    setLoadingMills(true);
+    try {
+      const values = await mills();
+      await cacheMills(values);
+      setMillList(values);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) setSession(null);
+      setMessage("Could not refresh mills.");
+    } finally {
+      setLoadingMills(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void cachedMills().then(setMillList);
+  }, []);
+  useEffect(() => {
+    if (!session || !online) return;
+    me().then((principal) => {
+      setUser(principal);
+      if (principal.role === "admin") void reloadMills();
+    }).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 401) setSession(null);
+    });
+  }, [session, online, reloadMills]);
+  useEffect(() => {
+    if (!millId || !session || !online || preparing) return;
+    let active = true;
+    setLoadingDirectory(true);
+    setDirectoryError("");
+    households(millId).then(async (values) => {
+      if (!active) return;
+      await cacheHouseholds(millId, values);
+      if (active) await refresh();
+    }).catch(() => {
+      if (active) setDirectoryError("Could not refresh households.");
+    }).finally(() => {
+      if (active) setLoadingDirectory(false);
+    });
+    return () => { active = false; };
+  }, [millId, session, online, refresh, preparing]);
+  useEffect(() => {
+    let active = true;
+    if (!selectedHouseholdId) { setPlotList([]); return; }
+    (async () => {
+      const mapped = await serverId(selectedHouseholdId);
+      if (mapped && session && online) {
+        try { await cachePlots(await plots(millId, mapped)); } catch { /* cached plots remain available */ }
+      }
+      const cached = await cachedPlots(millId, mapped ?? selectedHouseholdId);
+      if (active) setPlotList(cached);
+    })();
+    return () => { active = false; };
+  }, [selectedHouseholdId, millId, session, online, items]);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setMessage("");
+    const data = new FormData(event.currentTarget);
+    try {
+      const next = await login(String(data.get("email")), String(data.get("password")));
+      const principal = await me();
+      if (principal.role !== "admin") { clearSession(); setMessage("Field evidence collection requires a TAPAK admin account."); return; }
+      setUser(principal); setSession(next);
+
+    } catch (error) { clearSession(); setMessage(error instanceof Error ? error.message : "Unable to sign in."); }
+    finally { setBusy(false); }
+  }
+
+  function chooseMill(id: UUID) {
+    localStorage.setItem(MILL_KEY, id);
+    if (millId !== id) {
+      setItems([]);
+      setHouseholdList([]);
+      setPrepared(undefined);
+    }
+    activeMill.current = id;
+    setMillId(id);
+    setPlotList([]);
+    setSelectedHouseholdId("");
+    setLastSync(null);
+    setDirectoryError("");
+    navigate("households");
+  }
+
+  function navigate(next: Step) {
+    setMessage("");
+    setEditing(null);
+    setAdding(false);
+    if (next === "households") setSearch("");
+    setStep(next);
+  }
+
+  function openHousehold(id: UUID) {
+    if (id !== selectedHouseholdId) setPlotList([]);
+    setSelectedHouseholdId(id);
+    navigate("capture");
+  }
+
+  async function prepareForField() {
+    setPreparing(true);
+    setMessage("");
+    try {
+      await prepareVisit(millId);
+      await refresh();
+      setMessage("Visit saved on this device.");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) setSession(null);
+      setMessage("Download failed. Try again when connected.");
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  async function addHousehold(event: FormEvent<HTMLFormElement>, draftKey: string) {
+    event.preventDefault();
+    const form = event.currentTarget; const data = new FormData(form);
+    const payload: HouseholdCreate = { name: String(data.get("name")), postal_address: String(data.get("postal_address")), email: String(data.get("email")), district: String(data.get("district")) };
+    const edit = editing?.kind === "household" ? editing : null;
+    const localId = edit?.localHouseholdId ?? crypto.randomUUID();
+    if (edit?.status === "synced" || edit?.status === "conflict" || edit?.correction) {
+      const reason = String(data.get("reason") ?? "").trim();
+      if (!reason) { setMessage("Enter a reason for the correction."); return; }
+      if (edit.correction && edit.status !== "synced") {
+        await saveItem({ ...edit, payload, status: "queued", error: undefined, correction: { ...edit.correction, reason } }, draftKey);
+      } else {
+        await queue(millId, "household", localId, payload, undefined, { reason, sourceId: edit.correction?.sourceId ?? edit.id }, draftKey);
+      }
+    } else if (edit) {
+      await saveItem({ ...edit, payload, status: "queued", error: undefined }, draftKey);
+    } else {
+      await queue(millId, "household", localId, payload, undefined, undefined, draftKey);
+    }
+    setEditing(null);
+    form.reset();
+    await refresh();
+    if (!edit) openHousehold(localId);
+    setMessage("Saved on this device.");
+  }
+
+  async function sync() {
+    setBusy(true); setMessage("");
+    try {
+      const before = await listOutbox(millId);
+      await syncOutbox(millId);
+      const after = await listOutbox(millId);
+      const syncedBefore = new Set(before.filter((item) => item.status === "synced").map((item) => item.id));
+      const synced = after.filter((item) => item.status === "synced" && !syncedBefore.has(item.id));
+      const needsAttention = after.filter((item) => item.status === "error" || item.status === "conflict");
+      const waiting = after.filter((item) => item.status === "queued" || item.status === "syncing");
+      setLastSync(new Date().toLocaleTimeString());
+      setMessage(`${synced.length} sent · ${needsAttention.length} need attention · ${waiting.length} waiting`);
+      try { await cacheHouseholds(millId, await households(millId)); }
+      catch { setMessage((summary) => `${summary}. Could not refresh households.`); }
+    }
+    catch (error) {
+      if (error instanceof ApiError && error.status === 401) setSession(null);
+      setMessage(error instanceof ApiError && error.status === 401
+        ? "Sign in again to sync. Your records are saved on this device."
+        : error instanceof Error ? error.message : "Sync failed.");
+    }
+    finally { await refresh(); setBusy(false); }
+  }
+
+  const selected = millList.find((mill) => mill.id === millId);
+  const localHouseholds = items.filter((item) => item.kind === "household" && !item.correction);
+  const allHouseholds = [
+    ...localHouseholds.map((item) => ({ id: item.localHouseholdId, name: (item.payload as HouseholdCreate).name, district: (item.payload as HouseholdCreate).district, status: item.status })),
+    ...householdList.filter((item) => !localHouseholds.some((local) => local.serverId === item.household_id)).map((item) => ({ id: item.household_id, name: item.name, district: item.district, status: item.status })),
+  ];
+  const selectedHousehold = allHouseholds.find((item) => item.id === selectedHouseholdId);
+
+  const saved = prepared?.millId === millId ? prepared : undefined;
+  const visit = saved?.visit;
+  const readyIds = new Set(visit?.householdIds);
+  const directoryReady = !!visit && householdList.every((household) => readyIds.has(household.household_id));
+  const downloaded = visit?.householdIds.length ?? 0;
+  const rulesReady = saved?.rules === ruleKeys.length;
+  const ready = appCached && directoryReady && rulesReady;
+  const pending = items.filter((item) => item.status !== "synced").length;
+  const term = search.trim().toLocaleLowerCase();
+  const results = allHouseholds.filter(({ name, district }) =>
+    `${name} ${district}`.toLocaleLowerCase().includes(term),
+  );
+  const locked = busy || preparing;
+  const signOut = () => {
+    clearSession();
+    setSession(null);
+    setUser(null);
+    navigate("mill");
+  };
+
+  if (!session) return <main className="shell login-shell">
+    <section className="field-panel">
+      <h1>TAPAK Field Collector</h1>
+      {!online && <p>Connect to sign in.</p>}
+      <form onSubmit={signIn}>
+        <label>Email<input name="email" type="email" autoComplete="username" required /></label>
+        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+        <button disabled={busy || !online}>Sign in</button>
+      </form>
+      {message && <p className="notice" role="alert">{message}</p>}
+    </section>
+  </main>;
+  if (user?.role === "mill_user") return <main className="shell">
+    <section className="field-panel"><h1>Admin access required</h1><button onClick={signOut}>Sign out</button></section>
+  </main>;
+
+  return <main className="shell">
+    <header className="field-topbar">
+      <div><h1>Field Collector</h1>{selected && <p>{selected.name}</p>}</div>
+      <div className="actions">
+        <span className={online && !directoryError ? "tag tag--ready" : "tag"}>{!online ? "Offline" : directoryError ? "Server unavailable" : "Online"}</span>
+        {selected && <button className="secondary" onClick={() => navigate("sync")} disabled={locked}>Sync{pending ? ` (${pending})` : ""}</button>}
+        <button className="secondary" onClick={signOut} disabled={locked}>Sign out</button>
+      </div>
+    </header>
+    <nav className="field-steps" aria-label="Field visit">
+      <button className="secondary" aria-current={step === "mill" ? "step" : undefined} onClick={() => navigate("mill")} disabled={locked}>Mill</button>
+      <button className="secondary" aria-current={step === "households" ? "step" : undefined} onClick={() => navigate("households")} disabled={locked || !selected}>Households</button>
+      <button className="secondary" aria-current={step === "capture" ? "step" : undefined} onClick={() => navigate("capture")} disabled={locked || !selectedHousehold}>Capture</button>
+    </nav>
+
+    {message && <p className="notice" role="status">{message}</p>}
+
+    {(step === "mill" || !selected) && <section className="field-panel">
+      <div className="section-heading">
+        <h2>Choose a mill</h2>
+        <button className="secondary" type="button" disabled={!online || loadingMills || locked} onClick={() => void reloadMills()}>
+          {loadingMills ? "Loading…" : "Refresh"}
+        </button>
+      </div>
+      <div className="household-list">
+        {millList.filter((mill) => mill.is_active).map((mill) => <button key={mill.id} type="button" className="record-card" disabled={locked} onClick={() => chooseMill(mill.id)}>
+          <strong>{mill.name}</strong><span>{mill.state === "sabah" ? "Sabah" : "Sarawak"}</span>
+        </button>)}
+      </div>
+      {!loadingMills && !millList.some((mill) => mill.is_active) && <p>{online ? "No active mills." : "Connect to download your mills."}</p>}
+    </section>}
+
+    {selected && step === "households" && <>
+      <section className="field-panel offline-panel" aria-labelledby="offline-heading">
+        <div className="section-heading">
+          <h2 id="offline-heading">Offline preparation</h2>
+          <span className={ready ? "tag tag--ready" : "tag"}>{ready ? "Ready offline" : preparing ? "Downloading…" : "Setup needed"}</span>
+        </div>
+        <dl className="readiness">
+          <div><dt>App</dt><dd>{appCached ? "Saved for offline use" : "Offline app unavailable"}</dd></div>
+          <div><dt>Households and plots</dt><dd>{directoryReady ? `${downloaded} ${downloaded === 1 ? "household" : "households"} saved` : "Download needed"}</dd></div>
+          <div><dt>Land rules</dt><dd>{saved?.rules ?? 0} of {ruleKeys.length} saved</dd></div>
+        </dl>
+        {visit && <p className="muted">Last downloaded {new Date(visit.preparedAt).toLocaleString()}</p>}
+        {!appCached && <p className="muted">Open the installed app or production preview for offline reloads.</p>}
+        <button type="button" onClick={prepareForField} disabled={!online || locked}>
+          {preparing ? "Downloading visit…" : visit ? "Update offline data" : "Prepare for offline"}
+        </button>
+      </section>
+
+      <section className="field-panel">
+        {adding ? <>
+          <h2>Add household</h2>
+          <HouseholdDraft email={session.email} millId={millId} onSubmit={addHousehold} onCancel={() => setAdding(false)} />
+        </> : <>
+          <div className="section-heading">
+            <h2>Find a household</h2>
+            <button type="button" onClick={() => setAdding(true)} disabled={locked}>Add household</button>
+          </div>
+          <label>Search by name or district<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+          {directoryError && <p role="status">{directoryError} Showing saved households.</p>}
+          <div className="household-list">{results.map((household) => <button key={household.id} type="button" className="record-card" disabled={locked} onClick={() => openHousehold(household.id)}>
+            <strong>{household.name}</strong><span>{household.district}</span>
+            <span>{household.status in syncLabels ? syncLabels[household.status as keyof typeof syncLabels] : household.status[0].toUpperCase() + household.status.slice(1)}</span>
+          </button>)}</div>
+          {!results.length && <p>{loadingDirectory ? "Loading households…" : term ? "No matches." : "No saved households."}</p>}
+        </>}
+      </section>
+    </>}
+
+    {selected && selectedHousehold && step === "capture" && <section className="field-panel">
+      <div className="section-heading">
+        <div><h2>{selectedHousehold.name}</h2><p className="muted">{selectedHousehold.district}</p></div>
+        <button className="secondary" onClick={() => navigate("households")} disabled={locked}>Back to households</button>
+      </div>
+      <CaptureForms key={selectedHousehold.id} millId={millId} householdId={selectedHousehold.id}
+        email={session.email} items={items} plots={plotList} onSaved={refresh} />
+    </section>}
+
+    {selected && step === "sync" && <section className="field-panel">
+      <div className="section-heading">
+        <h2>Sync</h2>
+        <button onClick={sync} disabled={!online || locked || !!editing}>{busy ? "Syncing…" : "Sync now"}</button>
+      </div>
+      <p>{pending} to send or fix{lastSync && ` · Last checked at ${lastSync}`}</p>
+      {editing && <div className="correction-editor" ref={editorRef} tabIndex={-1} key={editing.id}>
+        {editing.kind === "household" ? <HouseholdDraft email={session.email} millId={millId} edit={editing} onSubmit={addHousehold} onCancel={() => setEditing(null)} /> :
+          <CaptureForms millId={millId} householdId={editing.localHouseholdId} email={session.email}
+            items={items} plots={[]} onSaved={refresh} edit={editing} onCancel={() => setEditing(null)} />}
+      </div>}
+      {items.length ? <ul className="sync-list">{items.map((item) => <OutboxRow key={item.id} item={item} onEdit={(record) => {
+        if (!locked) setEditing(record);
+      }} />)}</ul> : <p>No records on this device.</p>}
+    </section>}
+  </main>;
+}
+
+interface HouseholdFormProps {
+  edit?: OutboxItem;
+  onSubmit: (event: FormEvent<HTMLFormElement>, draftKey: string) => Promise<void>;
+  onCancel?: () => void;
+}
+
+function HouseholdDraft({ email, millId, ...props }: HouseholdFormProps & { email: string; millId: UUID }) {
+  const draftKey = JSON.stringify([email, millId, "household", props.edit?.id]);
+  return <DraftLoader key={draftKey} draftKey={draftKey}>
+    {(initial) => <HouseholdForm {...props} initial={initial} draftKey={draftKey} />}
+  </DraftLoader>;
+}
+
+function HouseholdForm({ edit, onSubmit, onCancel, initial, draftKey }: HouseholdFormProps & {
+  initial?: FormDraft; draftKey: string;
+}) {
+  const draft = useFormDraft(draftKey, initial);
+  const saving = useRef(false);
+  const [message, setMessage] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving.current) return;
+    saving.current = true;
+    setMessage("");
+    try {
+      await onSubmit(event, draftKey);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not save household.");
+    } finally {
+      saving.current = false;
+    }
+  }
+  const values = edit?.payload as HouseholdCreate | undefined;
+  const needsReason = edit?.status === "synced" || edit?.status === "conflict" || !!edit?.correction;
+  return <form ref={draft.form} onSubmit={submit} onChange={() => { if (!saving.current) draft.save(); }}>
+    {edit && <h3>Edit household</h3>}
+    {edit?.error && <p role="alert">{edit.error}</p>}
+    <label>Name<input name="name" aria-invalid={edit?.invalidFields?.includes("name")} defaultValue={draft.value("name", values?.name)} required /></label>
+    <label>Postal address<input name="postal_address" aria-invalid={edit?.invalidFields?.includes("postal_address")} defaultValue={draft.value("postal_address", values?.postal_address)} required /></label>
+    <label>Email<input name="email" type="email" aria-invalid={edit?.invalidFields?.includes("email")} defaultValue={draft.value("email", values?.email)} required /></label>
+    <label>District<input name="district" aria-invalid={edit?.invalidFields?.includes("district")} defaultValue={draft.value("district", values?.district)} required /></label>
+    {needsReason && <label>Reason for correction<textarea name="reason" defaultValue={draft.value("reason", edit?.correction?.reason)} maxLength={1000} required /></label>}
+    {onCancel && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
+    <button>{needsReason ? "Save correction" : "Save household"}</button>
+    {(message || draft.status) && <p role="status">{message || draft.status}</p>}
+  </form>;
+}

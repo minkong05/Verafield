@@ -35,9 +35,7 @@ function SuppliersPage({ suppliers: supplierRecords, canInspect, onSelectSupplie
     <>
       <header className="page-heading">
         <div>
-          <p className="eyebrow">Supplier registry</p>
           <h1>Suppliers</h1>
-          <p className="text-muted">Households and plots currently linked to this mill.</p>
         </div>
       </header>
 

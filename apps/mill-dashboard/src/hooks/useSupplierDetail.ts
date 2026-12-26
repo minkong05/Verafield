@@ -11,6 +11,7 @@ export function useSupplierDetail(
   const [detail, setDetail] = useState<SupplierDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -31,7 +32,7 @@ export function useSupplierDetail(
       .finally(() => { if (active) setLoading(false); });
 
     return () => { active = false; };
-  }, [supplier, renewal]);
+  }, [supplier, renewal, version]);
 
-  return { detail, error, loading };
+  return { detail, error, loading, retry: () => setVersion((value) => value + 1) };
 }

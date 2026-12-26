@@ -45,12 +45,13 @@ Restart Vite after changing `.env`; Vite reads these values at startup.
 
 - Overview: supplier status counts, lapsed renewals and recent batches.
 - Suppliers: search/filter and an on-demand compliance detail drawer.
-- Review queue: derived from unresolved land, labour, deforestation, field, yield/licence, national-system and renewal records.
+- Review queue: loads unresolved land, labour, deforestation, field, yield/licence, national-system and renewal records from the backend.
 - Evidence packs: create a batch, inspect pack status, generate a pack and download the backend JSON snapshot.
 - Renewals: current, lapsed and not-yet-issued annual review states.
 - Light/dark themes and responsive navigation.
 - Bearer-token login, session expiry, logout, mill account settings and password change.
 - Admin mill selection, mill registry and user-account management.
+- Admin deforestation, yield/licence, and national-system check forms; JSON and GeoJSON pack downloads; expandable batch composition.
 
 The UI treats a `404` from an optional household compliance record as "not collected". Network errors and unexpected server failures remain visible as errors. Evidence-pack generation maps a `422` response to `Blocked`, because the backend refuses packs containing uncleared households.
 
@@ -74,17 +75,16 @@ The dashboard sends the signed-in user's email as `created_by` and `generated_by
 - `GET/POST /mills`, `GET/PATCH /mills/{mill_id}`
 - `GET/POST/PATCH /users`
 - `GET /mills/{mill_id}/dashboard`
+- `GET /mills/{mill_id}/review-queue` (admin only)
 - `GET /mills/{mill_id}/renewal-status`
-- `GET/POST /mills/{mill_id}/batches`
+- `GET /mills/{mill_id}/plots`, `GET/POST /mills/{mill_id}/batches`
+- `GET /mills/{mill_id}/households/{household_id}` (admin only)
 - `GET/POST /mills/{mill_id}/batches/{batch_id}/evidence-pack`
 - Household gap, land, labour, consent, plot, deforestation, field-verification, yield/licence and national-system GET routes documented in [`docs/api-routes.md`](../../docs/api-routes.md).
 
 ## Known backend dependencies
 
-- There is no household-detail GET route, so live mode cannot display household email/postal address from the dashboard response.
-- There is no mill-wide plots route. Evidence-collection and plot-read routes are admin-only, so Create Batch is currently exposed only to admins, which can aggregate plots from supplier details. The backend permits a mill user to post a batch but does not provide that user an authorised way to discover eligible plot IDs.
-- There is no review-queue route; the frontend derives the queue from verification responses.
-- Evidence-collection routes are admin-only. Supplier evidence details and the derived review queue are therefore visible only to admins; mill users see the dashboard status supplied by the mill-facing endpoint.
+- Evidence-collection routes are admin-only. Supplier evidence details and the review queue are therefore visible only to admins; mill users see the dashboard status supplied by the mill-facing endpoint.
 
 ## Non-goals
 

@@ -1,7 +1,8 @@
-import { AlertCircle, Check, LoaderCircle, MapPin, X } from "lucide-react";
+import { AlertCircle, Check, CircleHelp, Minus, LoaderCircle, MapPin, X } from "lucide-react";
 
 import type { MillDashboardSupplier } from "../types/api";
 import type { SupplierDetail } from "../types/ui";
+import BackOfficeChecks from "./BackOfficeChecks";
 
 interface SupplierDrawerProps {
   detail: SupplierDetail | null;
@@ -9,12 +10,14 @@ interface SupplierDrawerProps {
   loading: boolean;
   error: string | null;
   onClose: () => void;
+  adminEmail?: string;
+  onCheckSaved?: () => void;
 }
 
 const label = (value: string) =>
   value.replaceAll("_", " ").replace(/^\w/, (character) => character.toUpperCase());
 
-function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onClose }: SupplierDrawerProps) {
+function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onClose, adminEmail, onCheckSaved }: SupplierDrawerProps) {
   const supplier = detail?.supplier ?? pendingSupplier;
   if (!supplier) return null;
 
@@ -22,6 +25,10 @@ function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onC
     .split(" ")
     .map((part) => part[0])
     .join("");
+
+  const checklist = detail?.gapAssessment?.items ?? [];
+  const present = checklist.filter((item) => item.status === "present").length;
+  const missing = checklist.filter((item) => item.status === "missing").length;
 
   return (
     <>
@@ -55,16 +62,24 @@ function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onC
           <div><dt>Plots</dt><dd>{detail.plots.length}</dd></div>
           <div><dt>Land type</dt><dd>{detail.landOwnership ? label(detail.landOwnership.land_type) : "Not collected"}</dd></div>
           <div><dt>Rule version</dt><dd>{detail.landOwnership?.rule_version ?? "—"}</dd></div>
-          <div className="detail-grid__wide"><dt>Email</dt><dd>{detail.email ?? "Not available from dashboard API"}</dd></div>
+          <div className="detail-grid__wide"><dt>Email</dt><dd>{detail.email ?? "Not available"}</dd></div>
+          <div className="detail-grid__wide"><dt>Postal address</dt><dd>{detail.postalAddress ?? "Not available"}</dd></div>
         </dl>
 
         <section className="drawer-section">
           <h3>Evidence checklist</h3>
+          {checklist.length > 0 && <div className="evidence-progress">
+            <strong>{present} of {checklist.length} categories marked present</strong>
+            <progress aria-label="Checklist categories marked present" value={present} max={checklist.length} />
+            <span>{missing} missing · {checklist.length - present - missing} need verification</span>
+          </div>}
           <div className="check-list">
-            {detail.gapAssessment?.items.map((item) => (
+            {checklist.map((item) => (
               <div className="check-row" key={item.id}>
                 <span className={`check-icon check-icon--${item.status}`}>
-                  <Check aria-hidden="true" />
+                  {item.status === "present" ? <Check aria-hidden="true" />
+                    : item.status === "missing" ? <Minus aria-hidden="true" />
+                    : <CircleHelp aria-hidden="true" />}
                 </span>
                 <span>{label(item.category)}</span>
                 <strong>{label(item.status)}</strong>
@@ -94,6 +109,7 @@ function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onC
             <div className="system-row"><span>e-MSPO</span><strong>{detail.nationalSystems.emspo_certification_status}</strong></div>
           </> : <p className="drawer-empty">No national systems lookup collected.</p>}
         </section>
+        {adminEmail && onCheckSaved && <BackOfficeChecks detail={detail} email={adminEmail} onSaved={onCheckSaved} />}
         </>}
       </aside>
     </>

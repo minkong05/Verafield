@@ -1,14 +1,18 @@
 import type {
   ConsentRecord,
+  DeforestationCheckCreate,
   DeforestationCheck,
   FieldVerificationCheck,
   GapAssessment,
+  Household,
   LabourDeclaration,
   LandOwnershipAssessment,
   NationalSystemsLookup,
+  NationalSystemsLookupCreate,
   Plot,
   UUID,
   YieldLicenceCheck,
+  YieldLicenceCheckCreate,
 } from "../types/api";
 import { ApiError, apiRequest } from "./client";
 
@@ -26,6 +30,10 @@ async function optionalRequest<T>(path: string): Promise<T | null> {
 
 export function getGapAssessment(millId: UUID, householdId: UUID) {
   return optionalRequest<GapAssessment>(`${householdPath(millId, householdId)}/gap-assessment`);
+}
+
+export function getHousehold(millId: UUID, householdId: UUID) {
+  return apiRequest<Household>(householdPath(millId, householdId));
 }
 
 export function getLandOwnership(millId: UUID, householdId: UUID) {
@@ -58,4 +66,20 @@ export function getDeforestationCheck(millId: UUID, householdId: UUID, plotId: U
 
 export function getFieldVerificationCheck(millId: UUID, householdId: UUID, plotId: UUID) {
   return optionalRequest<FieldVerificationCheck>(`${householdPath(millId, householdId)}/plots/${plotId}/field-verification-check`);
+}
+
+function create<T>(path: string, body: unknown): Promise<T> {
+  return apiRequest<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+export function createDeforestationCheck(millId: UUID, householdId: UUID, plotId: UUID, body: DeforestationCheckCreate) {
+  return create<DeforestationCheck>(`${householdPath(millId, householdId)}/plots/${plotId}/deforestation-check`, body);
+}
+
+export function createYieldLicenceCheck(millId: UUID, householdId: UUID, body: YieldLicenceCheckCreate) {
+  return create<YieldLicenceCheck>(`${householdPath(millId, householdId)}/yield-licence-check`, body);
+}
+
+export function createNationalSystemsLookup(millId: UUID, householdId: UUID, body: NationalSystemsLookupCreate) {
+  return create<NationalSystemsLookup>(`${householdPath(millId, householdId)}/national-systems-lookup`, body);
 }
