@@ -63,7 +63,7 @@ export default function EvidenceCorrections({ millId, userId, suppliers, onRevie
     if (!button) return;
     const note = String(new FormData(event.currentTarget).get("note")).trim();
     if (button.value === "rejected" && !note) {
-      setDecisionError({ id: item.id, message: "Enter a reason for returning this correction." });
+      setDecisionError({ id: item.id, message: "Enter a return note." });
       return;
     }
     setSaving(item.id);

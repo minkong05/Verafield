@@ -52,7 +52,7 @@ function MillSelectorPage({ mills, loading, error, onRetry, onSelect, onLogout, 
     </header>
     <section className="selector-content">
       <div className="selector-heading">
-        <div><p className="eyebrow">Admin workspace</p><h1>Choose a mill</h1><p className="text-muted">Open a workspace to review suppliers, evidence and batches.</p></div>
+        <div><h1>Choose a mill</h1></div>
         <span className="selector-count">{mills.length} registered {mills.length === 1 ? "mill" : "mills"}</span>
       </div>
 
@@ -64,8 +64,8 @@ function MillSelectorPage({ mills, loading, error, onRetry, onSelect, onLogout, 
         </button>)}
         <button className="mill-card mill-card--create" type="button" aria-expanded={creating} onClick={() => setCreating((value) => !value)}>
           <span className="mill-card__top"><span className="mill-card__icon"><Plus aria-hidden="true" /></span></span>
-          <span className="mill-card__body"><strong>Register a mill</strong><span>Add a new mill to the workspace.</span></span>
-          <span className="mill-card__footer"><span>{creating ? "Close registration" : "Create mill profile"}</span><ArrowRight aria-hidden="true" /></span>
+          <span className="mill-card__body"><strong>Register a mill</strong><span>Enter registration details</span></span>
+          <span className="mill-card__footer"><span>{creating ? "Close registration" : "Register mill"}</span><ArrowRight aria-hidden="true" /></span>
         </button>
       </div>}
 

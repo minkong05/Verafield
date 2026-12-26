@@ -2,6 +2,8 @@
 
 > Status: Phases 1–4 passed a local live walkthrough on 23 Dec 2026. The production PWA reloaded offline with a queued household, then synced it. The dashboard showed cleared, pending, and frozen suppliers; successful and blocked evidence packs; mill-user access; and cross-mill isolation. Deployment verification remains separate.
 
+> Cross-app polish verified against an isolated PostgreSQL database in Chromium. The field app reopened offline, synced seven captured records, and showed the result of an approved correction. A mill user generated and downloaded the JSON and GeoJSON pack from that corrected evidence.
+
 Local walkthrough records named “Phase 4” remain in the development database for inspection. The temporary test accounts were deactivated and their credentials removed after verification.
 
 - apps/field-collector stack: React + TypeScript + Vite PWA (offline storage via IndexedDB + outbox sync queue + Service Worker).

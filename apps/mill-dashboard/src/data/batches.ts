@@ -73,3 +73,16 @@ export function getBatchReadiness(batch: Batch, options: Map<UUID, PlotOption>) 
   if (sources.length && sources.every(Boolean)) return { state: "ready", blockers } as const;
   return { state: "unknown", blockers } as const;
 }
+
+export function packStatus(
+  issued: boolean,
+  readiness: ReturnType<typeof getBatchReadiness>["state"],
+  previouslyBlocked = false,
+) {
+  if (issued) return { label: "Generated", tone: "cleared" };
+  if (readiness === "blocked" || (readiness === "unknown" && previouslyBlocked)) {
+    return { label: "Blocked", tone: "frozen" };
+  }
+  if (readiness === "ready") return { label: "Ready to generate", tone: "cleared" };
+  return { label: "Unconfirmed", tone: "pending" };
+}

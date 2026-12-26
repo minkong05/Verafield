@@ -22,7 +22,6 @@ function RenewalsPage({ suppliers, renewals }: RenewalsPageProps) {
     <>
       <header className="page-heading">
         <div>
-          <p className="eyebrow">Annual review</p>
           <h1>Renewals</h1>
           <p className="text-muted">Evidence-pack validity and annual re-verification status.</p>
         </div>

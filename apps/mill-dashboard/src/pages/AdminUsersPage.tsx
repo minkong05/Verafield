@@ -42,7 +42,7 @@ function AdminUsersPage({ currentUserId, users, mills, loading, error: loadError
   const millName = (millId: UUID | null) => millId ? mills.find((mill) => mill.id === millId)?.name ?? millId.slice(0, 8) : "TAPAK";
 
   return <>
-    <header className="page-heading"><div><p className="eyebrow">Administration</p><h1>Users</h1><p className="text-muted">Create and revoke TAPAK admin and mill accounts.</p></div><button className="button button--primary" type="button" onClick={() => setCreating((value) => !value)}><Plus aria-hidden="true" />Create user</button></header>
+    <header className="page-heading"><div><h1>Users</h1></div><button className="button button--primary" type="button" onClick={() => setCreating((value) => !value)}><Plus aria-hidden="true" />Create user</button></header>
     {creating && <section className="data-panel admin-create"><header><h2>New user</h2><p>Role and mill assignment cannot be changed after creation.</p></header><form className="admin-form" onSubmit={submit}>
       <label><span>Email</span><input name="email" type="email" required /></label><label><span>Password</span><input name="password" type="password" minLength={12} required /></label>
       <label><span>Role</span><select name="role" value={role} onChange={(event) => setRole(event.target.value as UserRole)}><option value="mill_user">Mill user</option><option value="admin">Admin</option></select></label>

@@ -38,7 +38,7 @@ export default function BackOfficeChecks({ detail, email, onSaved }: Props) {
     const mill = detail.supplier.mill_id;
     const household = detail.supplier.household_id;
     if (kind === "deforestation" && (value("pre_2020_imagery_date") > "2020-12-31" || value("post_2020_imagery_date") <= "2020-12-31")) {
-      setMessage("Imagery dates must fall on or before 31 Dec 2020 and after 31 Dec 2020."); return;
+      setMessage("Use one image on or before 31 Dec 2020 and one after."); return;
     }
     setBusy(true);
     try {
@@ -62,14 +62,33 @@ export default function BackOfficeChecks({ detail, email, onSaved }: Props) {
     } finally { setBusy(false); }
   }
 
-  return <section className="drawer-section">
+  return <section className="drawer-section drawer-checks">
     <h3>Record checks</h3>
-    <label>Check type <select value={kind} onChange={(event) => { setKind(event.target.value as Kind); setMessage(""); }}><option value="deforestation">Deforestation</option><option value="yield">Yield / licence</option><option value="national">National systems</option></select></label>
-    {kind === "deforestation" && <label>Plot <select value={plotId} onChange={(event) => setPlotId(event.target.value)}>{detail.plots.map((plot, index) => <option key={plot.id} value={plot.id}>Plot {index + 1} · {plot.id.slice(0, 8)}</option>)}</select></label>}
-    {existing ? <p>Already recorded.</p> : kind === "deforestation" && !plotId ? <p>Add a plot before recording a deforestation check.</p> : <form onSubmit={submit}>
-      {fields[kind].map(([name, label, type]) => <label key={name} style={{ display: "block", marginBlock: "0.65rem" }}>{type === "checkbox" ? <><input name={name} type="checkbox" /> {label}</> : <>{label}<input name={name} type={type} required={name !== "geosawit_reference"} min={type === "number" ? 0 : undefined} step={type === "number" ? "any" : undefined} style={{ display: "block", width: "100%" }} /></>}</label>)}
-      <button className="button button--primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Record check"}</button>
-    </form>}
+    <label>Check type
+      <select className="input" value={kind} onChange={(event) => {
+        setKind(event.target.value as Kind);
+        setMessage("");
+      }}>
+        <option value="deforestation">Deforestation</option>
+        <option value="yield">Yield and licence</option>
+        <option value="national">National systems</option>
+      </select>
+    </label>
+    {kind === "deforestation" && <label>Plot
+      <select className="input" value={plotId} onChange={(event) => setPlotId(event.target.value)}>
+        {detail.plots.map((plot, index) => <option key={plot.id} value={plot.id}>Plot {index + 1} · {plot.id.slice(-8)}</option>)}
+      </select>
+    </label>}
+    {existing ? <p className="text-muted">Already recorded.</p> : kind === "deforestation" && !plotId
+      ? <p className="text-muted">Add a plot first.</p>
+      : <form onSubmit={submit}>
+        {fields[kind].map(([name, label, type]) => type === "checkbox"
+          ? <label className="drawer-checks__checkbox" key={name}><input name={name} type="checkbox" />{label}</label>
+          : <label key={name}>{label}<input className="input" name={name} type={type}
+            required={name !== "geosawit_reference"} min={type === "number" ? 0 : undefined}
+            step={type === "number" ? "any" : undefined} /></label>)}
+        <button className="button button--primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Record check"}</button>
+      </form>}
     {message && <p role="status">{message}</p>}
   </section>;
 }

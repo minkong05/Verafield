@@ -391,6 +391,6 @@ function HouseholdForm({ edit, onSubmit, onCancel }: {
     <label>District<input name="district" aria-invalid={edit?.invalidFields?.includes("district")} defaultValue={values?.district} required /></label>
     {needsReason && <label>Reason for correction<textarea name="reason" maxLength={1000} required /></label>}
     {onCancel && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
-    <button>{needsReason ? "Save for review" : "Save household"}</button>
+    <button>{needsReason ? "Save correction" : "Save household"}</button>
   </form>;
 }

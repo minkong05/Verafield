@@ -1,34 +1,9 @@
+@import "../../ui-tokens.css";
+
 :root {
   color-scheme: light;
-  font-family:
-    Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --color-background: #f6f6f6;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f1f1f1;
-  --color-text: #191919;
-  --color-text-muted: #737373;
-  --color-border: #e2e2e2;
-  --color-accent: #202020;
-  --color-accent-hover: #3a3a3a;
-  --color-on-accent: #ffffff;
-  --color-focus: #5f6368;
-  --color-cleared: #3f6f53;
-  --color-cleared-surface: #edf3ef;
-  --color-pending: #75664c;
-  --color-pending-surface: #f3f1ed;
-  --color-frozen: #86514d;
-  --color-frozen-surface: #f4edec;
-  --radius-small: 2px;
-  --radius-medium: 3.5px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
 }
 
 :root[data-theme="dark"] {

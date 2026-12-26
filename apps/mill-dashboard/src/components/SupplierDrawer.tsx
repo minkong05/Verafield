@@ -62,7 +62,7 @@ function SupplierDrawer({ detail, supplier: pendingSupplier, loading, error, onC
           <div><dt>Plots</dt><dd>{detail.plots.length}</dd></div>
           <div><dt>Land type</dt><dd>{detail.landOwnership ? label(detail.landOwnership.land_type) : "Not collected"}</dd></div>
           <div><dt>Rule version</dt><dd>{detail.landOwnership?.rule_version ?? "—"}</dd></div>
-          <div className="detail-grid__wide"><dt>Email</dt><dd>{detail.email ?? "Not available from dashboard API"}</dd></div>
+          <div className="detail-grid__wide"><dt>Email</dt><dd>{detail.email ?? "Not available"}</dd></div>
           <div className="detail-grid__wide"><dt>Postal address</dt><dd>{detail.postalAddress ?? "Not available"}</dd></div>
         </dl>
 

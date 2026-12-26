@@ -33,8 +33,8 @@ function AdminMillsPage({ mills, onCreate, onUpdate, onOpen }: AdminMillsPagePro
   };
 
   return <>
-    <header className="page-heading"><div><p className="eyebrow">Administration</p><h1>Mills</h1><p className="text-muted">Register and manage customer mill accounts.</p></div><button className="button button--primary" type="button" aria-expanded={creating} onClick={() => setCreating((value) => !value)}><Plus aria-hidden="true" />{creating ? "Close registration" : "Register mill"}</button></header>
-    {creating && <section className="data-panel admin-create"><header><h2>New mill</h2><p>All identity fields are required by the registry.</p></header><form className="admin-form" onSubmit={submit}>
+    <header className="page-heading"><div><h1>Mills</h1></div><button className="button button--primary" type="button" aria-expanded={creating} onClick={() => setCreating((value) => !value)}><Plus aria-hidden="true" />{creating ? "Close registration" : "Register mill"}</button></header>
+    {creating && <section className="data-panel admin-create"><header><h2>New mill</h2></header><form className="admin-form" onSubmit={submit}>
       <label><span>Name</span><input name="name" required /></label><label><span>MPOB licence</span><input name="mpob_licence_number" required /></label><label><span>Email</span><input name="email" type="email" required /></label><label><span>District</span><input name="district" required /></label><label className="admin-form__wide"><span>Postal address</span><textarea name="postal_address" rows={2} required /></label><label><span>State</span><select name="state" required><option value="sabah">Sabah</option><option value="sarawak">Sarawak</option></select></label>
       {error && <p className="form-error admin-form__wide" role="alert">{error}</p>}<div className="admin-form__actions admin-form__wide"><button className="button button--secondary" type="button" onClick={() => setCreating(false)}>Cancel</button><button className="button button--primary" disabled={submitting} type="submit">{submitting ? "Registering…" : "Register mill"}</button></div>
     </form></section>}

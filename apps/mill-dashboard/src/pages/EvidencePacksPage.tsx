@@ -2,7 +2,7 @@ import { ChevronDown, Download, FileText, FilePlus2, LoaderCircle, Plus } from "
 
 import PageState from "../components/PageState";
 import type { EvidencePackRecord } from "../hooks/useEvidencePacks";
-import { blockerLabels, getBatchReadiness, type PlotOption } from "../data/batches";
+import { blockerLabels, getBatchReadiness, packStatus, type PlotOption } from "../data/batches";
 import type { Batch, UUID } from "../types/api";
 
 const formatDate = (value: string) =>
@@ -62,13 +62,12 @@ function EvidencePacksPage({ batches, records, loading, error, plots, plotError,
               const blocked = !issued && (readiness.state === "blocked"
                 || (readiness.state === "unknown" && record.state === "blocked"));
               const canGenerate = !issued && readiness.state === "ready";
-              const status = issued ? "Generated" : blocked ? "Blocked" : canGenerate ? "Ready to generate" : "Unconfirmed";
-              const tone = issued || canGenerate ? "cleared" : blocked ? "frozen" : "pending";
+              const { label, tone } = packStatus(issued, readiness.state, record.state === "blocked");
               return <article className="pack-card" key={batch.id}>
                 <header className="pack-card__header">
                   <span className="batch-row__icon"><FileText aria-hidden="true" /></span>
                   <div><h2>{batch.trade_name}</h2><span className="text-muted">{batch.id.slice(0, 8)}</span></div>
-                  <span className={`status status--${tone}`}>{status}</span>
+                  <span className={`status status--${tone}`}>{label}</span>
                 </header>
                 <dl className="pack-card__facts">
                   <div><dt>Recipient</dt><dd>{batch.recipient_name}</dd></div>

@@ -12,7 +12,6 @@ function PageState({ kind, message, onRetry }: PageStateProps) {
   return (
     <section className="page-state" role={kind === "error" ? "alert" : "status"}>
       <Icon aria-hidden="true" className={kind === "loading" ? "page-state__spinner" : ""} />
-      <h2>{kind === "loading" ? "Loading workspace" : kind === "error" ? "Could not load data" : "Nothing here yet"}</h2>
       <p>{message}</p>
       {onRetry && <button className="button button--primary" type="button" onClick={onRetry}>Try again</button>}
     </section>

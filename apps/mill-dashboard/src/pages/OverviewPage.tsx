@@ -1,6 +1,6 @@
 import { ArrowRight, ClipboardList, FileCheck2, TriangleAlert, Users } from "lucide-react";
 
-import { getBatchReadiness, type PlotOption } from "../data/batches";
+import { getBatchReadiness, packStatus, type PlotOption } from "../data/batches";
 import type { EvidencePackRecord } from "../hooks/useEvidencePacks";
 import type { Batch, MillDashboardSupplier, RenewalStatus, UUID } from "../types/api";
 import type { ReviewItem } from "../types/ui";
@@ -34,12 +34,10 @@ export default function OverviewPage(props: OverviewPageProps) {
     (first, second) => Number(second.priority === "high") - Number(first.priority === "high"),
   );
   const statuses = batches.map((batch) => {
-    if (packRecords[batch.id]?.state === "ready") return { batch, label: "Generated", tone: "cleared" };
-    if (!packRecords[batch.id] || packLoading || packError) return { batch, label: "Unconfirmed", tone: "pending" };
-    const source = getBatchReadiness(batch, plots);
-    if (source.state === "blocked") return { batch, label: "Blocked", tone: "frozen" };
-    if (source.state === "ready") return { batch, label: "Ready to generate", tone: "cleared" };
-    return { batch, label: "Unconfirmed", tone: "pending" };
+    const record = packRecords[batch.id];
+    const readiness = !record || packLoading || packError
+      ? "unknown" : getBatchReadiness(batch, plots).state;
+    return { batch, ...packStatus(record?.state === "ready", readiness, record?.state === "blocked") };
   });
   const readyCount = statuses.filter((item) => item.label === "Ready to generate").length;
   const blockedCount = statuses.filter((item) => item.label === "Blocked").length;
