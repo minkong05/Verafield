@@ -10,7 +10,7 @@ export default defineConfig({
     includeAssets: ["icon.svg"],
     manifest: {
       name: "TAPAK Field Collector", short_name: "TAPAK Field", description: "Offline field evidence collection",
-      start_url: "/", display: "standalone", theme_color: "#123d31", background_color: "#f7f5ef",
+      start_url: "/", display: "standalone", theme_color: "#15281e", background_color: "#edf3e9",
       icons: [
         { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
         { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },

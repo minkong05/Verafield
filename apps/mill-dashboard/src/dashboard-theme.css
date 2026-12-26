@@ -17,10 +17,11 @@
   --color-pending-surface: #fff3d9;
   --color-frozen: #a04c48;
   --color-frozen-surface: #fcebe8;
-  --radius-small: 10px;
-  --radius-medium: 18px;
-  --radius-large: 24px;
-  --radius-pill: 999px;
+  --radius-small: 5px;
+  --radius-medium: 9px;
+  --radius-large: 12px;
+  --radius-pill: 7px;
+  --radius-action: 10.5px;
   --shadow-card: 0 8px 28px rgb(26 73 45 / 4%);
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -89,7 +90,7 @@ h2 { font-size: var(--text-lg); line-height: 1.3; letter-spacing: -0.015em; }
   height: 36px;
   color: #ffffff;
   background: #176b49;
-  border-radius: 12px;
+  border-radius: 6px;
   font-size: var(--text-md);
 }
 .navigation { gap: var(--space-1); }
@@ -217,7 +218,7 @@ h2 { font-size: var(--text-lg); line-height: 1.3; letter-spacing: -0.015em; }
   min-height: 42px;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-action);
   font-size: var(--text-sm);
   font-weight: 700;
 }

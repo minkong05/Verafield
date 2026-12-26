@@ -5,12 +5,9 @@ import { cachedRules, queue, saveItem } from "./store";
 import type { ConsentRecordCreate, DocumentType, EvidenceCategory, FieldVerificationCheckCreate, GapAssessmentCreate, LabourDeclarationCreate, LandDocumentRule, LandOwnershipAssessmentCreate, LandType, MalaysiaState, OutboxItem, OutboxPayload, OutboxKind, PlotCreate, PlotRecord, UUID } from "./types";
 
 import { evidenceNames, syncLabels } from "./OutboxRow";
+import { landTypes } from "./offline";
 
 const CATEGORIES: EvidenceCategory[] = ["product_quantity", "geolocation", "land_ownership", "deforestation_proof", "labour_consent", "documentation_pack"];
-const TYPES: Record<MalaysiaState, LandType[]> = {
-  sabah: ["native_title", "country_lease", "field_register", "leased", "untransferred_inheritance", "scheme_land"],
-  sarawak: ["provisional_lease", "native_customary_rights", "leased", "untransferred_inheritance", "scheme_land"],
-};
 const sections: Array<[OutboxKind, string]> = [["gap", "Gap checklist"], ["land", "Land ownership"], ["labour", "Labour declaration"], ["consent", "Consent"], ["plot", "Plots"], ["field", "Field check"]];
 const label = (value: string) => value.replaceAll("_", " ").replace(/^\w/, (letter) => letter.toUpperCase());
 const formValue = (data: FormData, key: string) => String(data.get(key) ?? "");
@@ -138,12 +135,25 @@ export default function CaptureForms({ millId, householdId, email, items, plots,
   }
 
   return <div className="capture">
-    {!edit && <nav className="capture-tabs" aria-label="Evidence sections">{sections.map(([section, title]) => { const records = householdItems.filter((item) => item.kind === section); return <button key={section} type="button" className={kind === section ? "active" : "secondary"} onClick={() => { setKind(section); setMessage(""); }}>{title}<small>{records.length ? records.map((item) => item.resultStatus ? `${syncLabels[item.status]} · ${item.resultStatus}` : syncLabels[item.status]).join(", ") : "Not collected"}</small></button>; })}</nav>}
+    {!edit && <nav className="capture-tabs" aria-label="Evidence checklist">
+      {sections.map(([section, title]) => {
+        const records = householdItems.filter((item) => item.kind === section);
+        const status = records.some((item) => item.status === "error" || item.status === "conflict")
+          ? "Needs attention" : records.some((item) => item.status !== "synced")
+            ? "Saved on this device" : records.length ? syncLabels.synced
+              : section === "plot" && plots.length ? `${plots.length} saved` : "No local record";
+        return <button key={section} type="button" aria-pressed={kind === section}
+          className={kind === section ? "active" : "secondary"}
+          onClick={() => { setKind(section); setMessage(""); }}>
+          {title}<small>{status}</small>
+        </button>;
+      })}
+    </nav>}
     <form className="capture-form" onSubmit={submit} key={`${householdId}-${kind}-${plotId}`}>
       <h3>{sections.find(([section]) => section === kind)?.[1]}</h3>
-      {existing && <p className="notice">A {label(kind)} record is already in this device’s outbox. This API creates one record per household or plot.</p>}
+      {existing && <p className="notice">This record is saved. Open Sync to edit it.</p>}
       {kind === "gap" && CATEGORIES.map((category) => <fieldset key={category}><legend>{label(category)}</legend><label>Status<select name={`status_${category}`} defaultValue={gap?.items.find((item) => item.category === category)?.status ?? ""} required><option value="" disabled>Choose status</option><option value="present">Present</option><option value="missing">Missing</option><option value="needs_verification">Needs verification</option></select></label><label>Notes<input name={`notes_${category}`} defaultValue={gap?.items.find((item) => item.category === category)?.notes ?? ""} /></label></fieldset>)}
-      {kind === "land" && <><label>State<select aria-invalid={invalid("state")} value={state} onChange={(event) => { const next = event.target.value as MalaysiaState; setState(next); setLandType(TYPES[next][0]); }}><option value="sabah">Sabah</option><option value="sarawak">Sarawak</option></select></label><label>Land type<select aria-invalid={invalid("land_type")} value={landType} onChange={(event) => setLandType(event.target.value as LandType)}>{TYPES[state].map((type) => <option key={type} value={type}>{label(type)}</option>)}</select></label>{rule ? <fieldset><legend>Documents required by {rule.rule_version}</legend>{rule.requirements.map((requirement) => <label key={requirement.document_type} className="check-label"><input type="checkbox" name="documents" value={requirement.document_type} defaultChecked={land?.documents_collected.includes(requirement.document_type)} /> {label(requirement.document_type)} <small>{requirement.is_hard_fail ? "Required for clearance" : "Follow-up if missing"}</small></label>)}</fieldset> : <p className="notice">This rule is not cached. Connect and cache land rules before recording.</p>}</>}
+      {kind === "land" && <><label>State<select aria-invalid={invalid("state")} value={state} onChange={(event) => { const next = event.target.value as MalaysiaState; setState(next); setLandType(landTypes[next][0]); }}><option value="sabah">Sabah</option><option value="sarawak">Sarawak</option></select></label><label>Land type<select aria-invalid={invalid("land_type")} value={landType} onChange={(event) => setLandType(event.target.value as LandType)}>{landTypes[state].map((type) => <option key={type} value={type}>{label(type)}</option>)}</select></label>{rule ? <fieldset><legend>Documents required by {rule.rule_version}</legend>{rule.requirements.map((requirement) => <label key={requirement.document_type} className="check-label"><input type="checkbox" name="documents" value={requirement.document_type} defaultChecked={land?.documents_collected.includes(requirement.document_type)} /> {label(requirement.document_type)} <small>{requirement.is_hard_fail ? "Required for clearance" : "Follow-up if missing"}</small></label>)}</fieldset> : <p className="notice">This rule is not cached. Connect and cache land rules before recording.</p>}</>}
       {kind === "labour" && <><label>Labour arrangement<textarea name="arrangement" aria-invalid={invalid("labour_arrangement_description")} defaultValue={labour?.labour_arrangement_description} required rows={3} /></label><label className="check-label"><input type="checkbox" name="no_child_labour" defaultChecked={labour?.no_child_labour_confirmed} /> No child labour confirmed</label><label className="check-label"><input type="checkbox" name="dispute" checked={landDispute} onChange={(event) => setLandDispute(event.target.checked)} /> Land dispute reported</label>{landDispute && <label>Dispute notes<textarea name="dispute_notes" aria-invalid={invalid("land_dispute_notes")} defaultValue={labour?.land_dispute_notes ?? ""} required rows={3} /></label>}<Signature method={labour?.signature_method ?? consent?.signature_method} /></>}
       {kind === "consent" && <><label>Last four MyKad digits<input name="mykad_last4" aria-invalid={invalid("mykad_last4")} defaultValue={consent?.mykad_last4} inputMode="numeric" pattern="[0-9]{4}" maxLength={4} required /></label><label className="check-label"><input type="checkbox" name="credit_consent" defaultChecked={consent?.credit_referral_consent_given} /> Credit referral consent given</label><Signature method={labour?.signature_method ?? consent?.signature_method} /></>}
       {kind === "plot" && <><p>Enter longitude, latitude pairs, one vertex per line. Walk the boundary and add a point at each turn, or type coordinates.</p><button type="button" className="secondary" onClick={capturePosition}>Add current GPS point</button><label>Polygon vertices<textarea aria-invalid={invalid("polygon", "area_ha", "centroid_lat", "centroid_lon")} value={polygonText} onChange={(event) => setPolygonText(event.target.value)} rows={7} placeholder="116.401000, 5.334000&#10;116.402000, 5.334000&#10;116.402000, 5.335000" required /></label>{polygonText && <p className="hint">{polygonText.trim().split(/\r?\n/).filter(Boolean).length} points entered</p>}</>}
