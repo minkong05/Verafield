@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -35,6 +36,9 @@ class Plot(BaseModel):
     collected_at: datetime
 
 
+PlotBlocker = Literal["land", "deforestation", "field", "yield_licence"]
+
+
 class MillPlotSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -42,3 +46,4 @@ class MillPlotSummary(BaseModel):
     mill_id: uuid.UUID
     household_id: uuid.UUID
     area_ha: Decimal
+    blockers: list[PlotBlocker]

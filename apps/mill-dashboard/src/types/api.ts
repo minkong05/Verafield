@@ -202,11 +202,14 @@ export interface Plot {
   collected_at: DateTimeString;
 }
 
+export type PlotBlocker = "land" | "deforestation" | "field" | "yield_licence";
+
 export interface MillPlotSummary {
   id: UUID;
   mill_id: UUID;
   household_id: UUID;
   area_ha: DecimalString;
+  blockers: PlotBlocker[];
 }
 
 export interface ReviewQueueItem {

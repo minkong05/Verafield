@@ -146,6 +146,7 @@ def test_mill_plot_discovery_is_tenant_scoped_and_minimal(
             "mill_id": str(own_mill),
             "household_id": own_household["id"],
             "area_ha": "1.0000",
+            "blockers": ["land", "deforestation", "field", "yield_licence"],
         }
     ]
     assert mill_user.get(f"/mills/{other_mill}/plots").status_code == 403

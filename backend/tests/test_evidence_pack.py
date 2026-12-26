@@ -498,8 +498,15 @@ def test_generate_evidence_pack_blocked_when_household_has_an_unrelated_uncleare
     household_id = _create_household(client, mill_id)
     plot_in_batch = _create_plot(client, mill_id, household_id)
     _clear_household(client, mill_id, household_id, plot_in_batch)
+    before = client.get(f"/mills/{mill_id}/plots").json()
+    assert {plot["id"]: plot["blockers"] for plot in before} == {plot_in_batch: []}
     # A second plot for the same household, not in the batch, with no checks at all.
-    _create_plot(client, mill_id, household_id)
+    other_plot = _create_plot(client, mill_id, household_id)
+    after = client.get(f"/mills/{mill_id}/plots").json()
+    assert {plot["id"]: plot["blockers"] for plot in after} == {
+        plot_in_batch: ["deforestation", "field"],
+        other_plot: ["deforestation", "field"],
+    }
     batch_id = _create_batch(
         client, mill_id, [{"plot_id": plot_in_batch, "harvest_date": "2026-02-01"}]
     )

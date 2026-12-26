@@ -105,7 +105,7 @@ One of each per household.
 |---|---|---|---|---|
 | POST | `/mills/{mill_id}/households/{household_id}/plots` | `PlotCreate` | `Plot` (201) | 404 household not found |
 | GET | `/mills/{mill_id}/households/{household_id}/plots` | — | `list[Plot]` | 404 household not found |
-| GET | `/mills/{mill_id}/plots` | — | `list[MillPlotSummary]` | Mill-scoped batch discovery; admin or owning mill user. Returns only id, mill_id, household_id, area_ha. |
+| GET | `/mills/{mill_id}/plots` | — | `list[MillPlotSummary]` | Mill-scoped batch discovery; admin or owning mill user. Returns identifiers, area and blocker categories. An empty blocker list means all checks required for pack generation are clear. |
 | GET | `/mills/{mill_id}/households/{household_id}/plots/{plot_id}` | — | `Plot` | 404 household or plot not found |
 | POST | `/mills/{mill_id}/households/{household_id}/plots/{plot_id}/deforestation-check` | `DeforestationCheckCreate` | `DeforestationCheck` (201) | 404 household/plot not found · 409 already exists |
 | GET | `/mills/{mill_id}/households/{household_id}/plots/{plot_id}/deforestation-check` | — | `DeforestationCheck` | 404 household/plot/check not found |

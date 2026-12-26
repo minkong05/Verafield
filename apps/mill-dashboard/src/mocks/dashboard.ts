@@ -92,7 +92,13 @@ export const batches: Batch[] = [
     no_mixing_status: "single_source",
     created_by: "Aina Noor",
     created_at: "2026-08-23T11:20:00Z",
-    plots: [],
+    plots: [{
+      id: "40000000-0000-4000-8000-000000000002",
+      mill_id: DEMO_MILL_ID,
+      batch_id: "30000000-0000-4000-8000-000000000002",
+      plot_id: "50000000-0000-4000-8000-000000000004",
+      harvest_date: "2026-08-22",
+    }],
   },
   {
     id: "30000000-0000-4000-8000-000000000003",
@@ -104,10 +110,16 @@ export const batches: Batch[] = [
     recipient_name: "Northshore Commodities GmbH",
     recipient_postal_address: "Hamburg, Germany",
     recipient_email: "compliance@northshore.example",
-    no_mixing_status: "mixed_sources",
+    no_mixing_status: "single_source",
     created_by: "Aina Noor",
     created_at: "2026-08-19T07:10:00Z",
-    plots: [],
+    plots: [{
+      id: "40000000-0000-4000-8000-000000000003",
+      mill_id: DEMO_MILL_ID,
+      batch_id: "30000000-0000-4000-8000-000000000003",
+      plot_id: "50000000-0000-4000-8000-000000000003",
+      harvest_date: "2026-08-18",
+    }],
   },
 ];
 

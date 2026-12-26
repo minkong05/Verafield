@@ -2,29 +2,24 @@ import { ChevronDown, Download, FileText, FilePlus2, LoaderCircle, Plus } from "
 
 import PageState from "../components/PageState";
 import type { EvidencePackRecord } from "../hooks/useEvidencePacks";
-import type { Batch } from "../types/api";
-import type { EvidencePackState } from "../types/ui";
-
-const stateLabels: Record<EvidencePackState, string> = {
-  ready: "Ready",
-  not_generated: "Not generated",
-  blocked: "Blocked",
-};
-
-const stateClass: Record<EvidencePackState, string> = {
-  ready: "cleared",
-  not_generated: "pending",
-  blocked: "frozen",
-};
+import { blockerLabels, getBatchReadiness, type PlotOption } from "../data/batches";
+import type { Batch, UUID } from "../types/api";
 
 const formatDate = (value: string) =>
-  new Intl.DateTimeFormat("en-MY", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
+  new Intl.DateTimeFormat("en-MY", {
+    day: "numeric", month: "short", year: "numeric",
+    timeZone: value.length === 10 ? "UTC" : undefined,
+  }).format(new Date(value));
 
 interface EvidencePacksPageProps {
   batches: Batch[];
   records: Record<string, EvidencePackRecord>;
   loading: boolean;
   error: string | null;
+  plots: Map<UUID, PlotOption>;
+  plotError: string | null;
+  onRecheck: () => void;
+  onReview?: () => void;
   onGenerate: (batch: Batch) => void;
   onCreate?: () => void;
 }
@@ -40,7 +35,7 @@ function downloadPack(batch: Batch, record: EvidencePackRecord, geojson = false)
   URL.revokeObjectURL(url);
 }
 
-function EvidencePacksPage({ batches, records, loading, error, onGenerate, onCreate }: EvidencePacksPageProps) {
+function EvidencePacksPage({ batches, records, loading, error, plots, plotError, onRecheck, onReview, onGenerate, onCreate }: EvidencePacksPageProps) {
   const generated = batches.filter((batch) => records[batch.id]?.state === "ready").length;
 
   return (
@@ -62,12 +57,18 @@ function EvidencePacksPage({ batches, records, loading, error, onGenerate, onCre
               const record = records[batch.id] ?? {
                 state: "not_generated", pack: null, busy: false, error: null,
               };
-              const { state } = record;
+              const issued = record.state === "ready";
+              const readiness = getBatchReadiness(batch, plots);
+              const blocked = !issued && (readiness.state === "blocked"
+                || (readiness.state === "unknown" && record.state === "blocked"));
+              const canGenerate = !issued && readiness.state === "ready";
+              const status = issued ? "Generated" : blocked ? "Blocked" : canGenerate ? "Ready to generate" : "Unconfirmed";
+              const tone = issued || canGenerate ? "cleared" : blocked ? "frozen" : "pending";
               return <article className="pack-card" key={batch.id}>
                 <header className="pack-card__header">
                   <span className="batch-row__icon"><FileText aria-hidden="true" /></span>
                   <div><h2>{batch.trade_name}</h2><span className="text-muted">{batch.id.slice(0, 8)}</span></div>
-                  <span className={`status status--${stateClass[state]}`}>{stateLabels[state]}</span>
+                  <span className={`status status--${tone}`}>{status}</span>
                 </header>
                 <dl className="pack-card__facts">
                   <div><dt>Recipient</dt><dd>{batch.recipient_name}</dd></div>
@@ -77,17 +78,24 @@ function EvidencePacksPage({ batches, records, loading, error, onGenerate, onCre
                 <details className="pack-card__plots">
                   <summary><ChevronDown aria-hidden="true" />{batch.plots.length} {batch.plots.length === 1 ? "plot" : "plots"}</summary>
                   <ul>{batch.plots.map((plot) => <li key={plot.id}>
-                    <span>{plot.plot_id}</span><span>Harvested {formatDate(plot.harvest_date)}</span>
+                    <span>{plots.get(plot.plot_id)?.supplier.name ?? "Plot"} · {plot.plot_id.slice(-8)}</span><span>Harvested {formatDate(plot.harvest_date)}</span>
                   </li>)}</ul>
                 </details>
+                {!issued && readiness.blockers.length > 0 && <p className="text-muted">
+                  {readiness.blockers.map((blocker) => blockerLabels[blocker]).join(", ")}{!onReview && ". Contact TAPAK."}
+                </p>}
+                {!issued && readiness.state === "unknown" && plotError && <p className="text-muted">{plotError}</p>}
                 {record.error && <p className="form-error" role="alert">{record.error}</p>}
                 <div className="pack-card__actions">
-                  {state === "ready" ? <>
+                  {issued ? <>
                     <button className="button button--secondary" type="button" onClick={() => downloadPack(batch, record)}><Download aria-hidden="true" />JSON</button>
                     <button className="button button--secondary" type="button" onClick={() => downloadPack(batch, record, true)}><Download aria-hidden="true" />GeoJSON</button>
+                  </> : !canGenerate ? <>
+                    <button className="button button--secondary" type="button" onClick={onRecheck}>Recheck plots</button>
+                    {blocked && onReview && <button className="button button--secondary" type="button" onClick={onReview}>Review queue</button>}
                   </> : <button className="button button--primary" type="button" disabled={record.busy} onClick={() => onGenerate(batch)}>
                     {record.busy ? <LoaderCircle className="page-state__spinner" aria-hidden="true" /> : <FilePlus2 aria-hidden="true" />}
-                    {record.busy ? "Generating" : state === "blocked" ? "Retry generation" : "Generate pack"}
+                    {record.busy ? "Generating" : record.state === "blocked" ? "Retry generation" : "Generate pack"}
                   </button>}
                 </div>
               </article>;

@@ -59,11 +59,8 @@ def list_mills(db: Session = Depends(get_db)) -> list[MillSchema]:
 def list_mill_plot_summaries(
     mill: MillModel = Depends(authorize_mill), db: Session = Depends(get_db)
 ) -> list[MillPlotSummary]:
-    """Expose only batch-selection fields; collection records stay admin-only."""
-    return [
-        MillPlotSummary.model_validate(plot)
-        for plot in verification_service.list_mill_plots(db, mill.id)
-    ]
+    """Expose summary blocker categories without returning collection records."""
+    return verification_service.list_mill_plot_readiness(db, mill.id)
 
 
 @router.get(

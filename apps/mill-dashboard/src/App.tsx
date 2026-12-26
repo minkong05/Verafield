@@ -10,6 +10,7 @@ import { usesMockData } from "./data/dashboard";
 import { useDashboardData } from "./hooks/useDashboardData";
 import { useSupplierDetail } from "./hooks/useSupplierDetail";
 import { useReviewQueue } from "./hooks/useReviewQueue";
+import { usePlotOptions } from "./hooks/usePlotOptions";
 import { useEvidencePacks } from "./hooks/useEvidencePacks";
 import { useAuth } from "./hooks/useAuth";
 import { useMill } from "./hooks/useMill";
@@ -70,15 +71,22 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
   const [creatingBatch, setCreatingBatch] = useState(false);
   const { data, error, loading, retry, addBatch } = useDashboardData(millId);
   const millProfile = useMill(millId);
+  const plotOptions = usePlotOptions(millId, data);
+  const sourcePlots = new Map(plotOptions.options?.map((option) => [option.plot.id, option]));
+  const isAdmin = user.role === "admin";
+  const createBatch = () => {
+    plotOptions.refresh();
+    setCreatingBatch(true);
+  };
   const selectedSupplier = data?.suppliers.find((supplier) => supplier.household_id === selectedSupplierId) ?? null;
   const selectedRenewal = data?.renewals.find((renewal) => renewal.household_id === selectedSupplierId) ?? null;
   const supplierDetail = useSupplierDetail(selectedSupplier, selectedRenewal);
   const reviewQueue = useReviewQueue(
-    user.role === "admin" && activePage === "review" && Boolean(data),
+    isAdmin && (activePage === "overview" || activePage === "review") && Boolean(data),
     millId,
   );
   const evidencePacks = useEvidencePacks(
-    activePage === "packs" && Boolean(data),
+    (activePage === "packs" || (!isAdmin && activePage === "overview")) && Boolean(data),
     data?.batches ?? emptyBatches,
     user.email,
   );
@@ -117,11 +125,16 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
       case "review":
         return <ReviewQueuePage corrections={<EvidenceCorrections key={millId} millId={millId} userId={user.id} suppliers={data.suppliers} onReviewed={() => { retry(); reviewQueue.retry(); }} />} items={reviewQueue.items} loading={reviewQueue.loading} error={reviewQueue.error} onRetry={reviewQueue.retry} onSelectSupplier={setSelectedSupplierId} />;
       case "packs":
-        return <EvidencePacksPage batches={data.batches} records={evidencePacks.records} loading={evidencePacks.loading} error={evidencePacks.pageError} onGenerate={evidencePacks.generate} onCreate={() => setCreatingBatch(true)} />;
+        return <EvidencePacksPage batches={data.batches} records={evidencePacks.records} loading={evidencePacks.loading} error={evidencePacks.pageError} plots={sourcePlots} plotError={plotOptions.error} onRecheck={plotOptions.refresh} onReview={isAdmin ? () => openPage("review") : undefined} onGenerate={(batch) => { void evidencePacks.generate(batch).finally(plotOptions.refresh); }} onCreate={createBatch} />;
       case "renewals":
         return <RenewalsPage suppliers={data.suppliers} renewals={data.renewals} />;
       default:
-        return <OverviewPage suppliers={data.suppliers} renewals={data.renewals} batches={data.batches} usingMocks={usesMockData} onViewSuppliers={() => openPage("suppliers")} />;
+        return <OverviewPage suppliers={data.suppliers} renewals={data.renewals} batches={data.batches}
+          usingMocks={usesMockData} review={isAdmin ? reviewQueue : null} packRecords={evidencePacks.records}
+          packLoading={evidencePacks.loading} packError={evidencePacks.pageError} plots={sourcePlots}
+          plotError={plotOptions.error} onCreate={createBatch} onReview={() => openPage("review")}
+          onOpenSupplier={setSelectedSupplierId} onViewSuppliers={() => openPage("suppliers")}
+          onViewPacks={() => openPage("packs")} onViewRenewals={() => openPage("renewals")} />;
     }
   };
 
@@ -224,15 +237,17 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
         supplier={selectedSupplier}
         onClose={() => setSelectedSupplierId(null)}
       />
-      <CreateBatchDialog
-        open={creatingBatch}
+      {creatingBatch && <CreateBatchDialog
+        plots={plotOptions.options}
+        loadError={plotOptions.error}
+        onRetry={plotOptions.refresh}
         millId={millId}
         suppliers={data?.suppliers ?? emptySuppliers}
         renewals={data?.renewals ?? emptyRenewals}
         onClose={() => setCreatingBatch(false)}
         onCreated={addBatch}
         createdBy={user.email}
-      />
+      />}
     </div>
   );
 }
@@ -284,6 +299,7 @@ function App() {
   }
 
   return <DashboardApp
+    key={millId}
     user={auth.user}
     millId={millId}
     onLogout={signOut}
