@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ArrowRight, Building2 } from "lucide-react";
 
 import PageState from "../components/PageState";
 import type { UUID } from "../types/api";
-import type { ReviewItem } from "../types/ui";
+import type { ReviewItem, ReviewPriority } from "../types/ui";
 
 interface ReviewQueuePageProps {
   corrections: ReactNode;
@@ -14,44 +14,70 @@ interface ReviewQueuePageProps {
   onSelectSupplier: (householdId: UUID) => void;
 }
 
+const priorities: Record<ReviewPriority, { label: string; tone: string }> = {
+  high: { label: "High", tone: "frozen" },
+  medium: { label: "Medium", tone: "pending" },
+  low: { label: "Low", tone: "neutral" },
+};
+const filters = ["all", "high", "medium", "low"] as const;
+
 function ReviewQueuePage({ corrections, items, loading, error, onRetry, onSelectSupplier }: ReviewQueuePageProps) {
+  const [priority, setPriority] = useState<"all" | ReviewPriority>("all");
+  const counts = { all: items.length, high: 0, medium: 0, low: 0 };
+  for (const item of items) counts[item.priority]++;
+  const visible = priority === "all" ? items : items.filter((item) => item.priority === priority);
+
   return (
     <>
-      <header className="page-heading">
-        <div>
-          <h1>Review queue</h1>
-
-        </div>
-      </header>
-
+      <header className="page-heading"><h1>Review queue</h1></header>
       {corrections}
-      <section className="data-panel">
-        <header className="data-panel__header">
+      <section className="review-worklist" aria-labelledby="review-items">
+        <header className="review-worklist__header">
           <div>
-            <h2>Open items</h2>
-            {!loading && !error && <p>{items.length} open</p>}
+            <h2 id="review-items">Open items</h2>
+            <p>Open a supplier to review the flagged evidence.</p>
           </div>
+          {!loading && !error && items.length > 0 && (
+            <div className="review-filters" role="group" aria-label="Filter by priority">
+              {filters.filter((filter) => counts[filter] > 0 || filter === priority).map((filter) => (
+                <button key={filter} type="button" className="button button--secondary" aria-pressed={priority === filter}
+                  onClick={() => setPriority(filter)}>
+                  {filter === "all" ? "All" : priorities[filter].label}
+                  <span className="review-filters__count">{counts[filter]}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </header>
-        {loading ? <PageState kind="loading" message="Checking supplier compliance records." /> : error ? <PageState kind="error" message={error} onRetry={onRetry} /> : items.length === 0 ? <PageState kind="empty" message="All supplier checks are currently clear." /> : <div className="review-list">
-          {items.map((item) => (
-            <button
-              className="review-row"
-              key={item.id}
-              type="button"
-              onClick={() => onSelectSupplier(item.householdId)}
-            >
-              <span className={`priority-icon priority-icon--${item.priority}`}>
-                <AlertTriangle aria-hidden="true" />
-              </span>
-              <span className="review-row__content">
-                <strong>{item.summary}</strong>
-                <small>{item.supplierName} · {item.district} · {item.category}</small>
-              </span>
-              <span className={`priority priority--${item.priority}`}>{item.priority}</span>
-              <ArrowRight aria-hidden="true" />
-            </button>
-          ))}
-        </div>}
+        {loading ? <PageState kind="loading" message="Loading open items." />
+          : error ? <PageState kind="error" message={error} onRetry={onRetry} />
+          : visible.length === 0 ? (
+            <PageState kind="empty" message={items.length ? "No items at this priority." : "No open review items."} />
+          ) : (
+            <ul className="review-list">
+              {visible.map((item) => (
+                <li key={item.id} className="review-card">
+                  <div className="review-card__header">
+                    <span className="review-card__icon"><Building2 aria-hidden="true" /></span>
+                    <strong>{item.supplierName}</strong>
+                    <span className={`status status--${priorities[item.priority].tone}`}>{priorities[item.priority].label} priority</span>
+                  </div>
+                  <h3>{item.summary}</h3>
+                  <dl className="review-card__facts">
+                    <div><dt>Check</dt><dd>{item.category}</dd></div>
+                    <div><dt>District</dt><dd>{item.district}</dd></div>
+                  </dl>
+                  <div className="review-card__actions">
+                    <button className="button button--primary" type="button"
+                      aria-label={`Review supplier: ${item.supplierName}, ${item.summary}`}
+                      onClick={() => onSelectSupplier(item.householdId)}>
+                      Review supplier <ArrowRight aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
       </section>
     </>
   );

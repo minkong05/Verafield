@@ -122,11 +122,13 @@ export default function EvidenceCorrections({ millId, userId, suppliers, onRevie
     </details>;
   };
 
+  if (!error && items?.length === 0) return null;
+
   return <section className="data-panel correction-panel" aria-labelledby="correction-heading">
     <header className="data-panel__header"><h2 id="correction-heading">Evidence corrections</h2></header>
     {error ? <PageState kind="error" message={error} onRetry={() => setAttempt((value) => value + 1)} />
       : !items ? <p className="panel-empty" role="status">Loading corrections…</p>
-      : pending.length ? pending.map(render) : <p className="panel-empty">No corrections awaiting review.</p>}
+      : pending.map(render)}
     {history.length > 0 && <details className="correction-review"><summary>Review history</summary>{history.map(render)}</details>}
   </section>;
 }

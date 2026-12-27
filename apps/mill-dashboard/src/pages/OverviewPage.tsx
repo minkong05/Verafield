@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardList, FileCheck2, TriangleAlert, Users } from "lucide-react";
+import { ArrowRight, ClipboardList, FileCheck2, RotateCcw, TriangleAlert, Users } from "lucide-react";
 
 import { getBatchReadiness, packStatus, type PlotOption } from "../data/batches";
 import type { EvidencePackRecord } from "../hooks/useEvidencePacks";
@@ -44,6 +44,7 @@ export default function OverviewPage(props: OverviewPageProps) {
   const generatedCount = statuses.filter((item) => item.label === "Generated").length;
   const readinessKnown = statuses.every((item) => item.label !== "Unconfirmed");
   const lapsed = renewals.filter((item) => item.lapsed);
+  const cleared = suppliers.filter((supplier) => supplier.status === "cleared").length;
   const metrics = review ? [
     { label: "Priority flags", value: review.loading || review.error ? "—" : priorityItems.length, icon: TriangleAlert },
     { label: "Open flags", value: review.loading || review.error ? "—" : orderedItems.length, icon: ClipboardList },
@@ -76,7 +77,7 @@ export default function OverviewPage(props: OverviewPageProps) {
 
     <div className="overview-layout">
       {review ? <section className="data-panel">
-        <header className="data-panel__header"><h2>Review flags</h2><button className="text-button" onClick={onReview}>View queue <ArrowRight aria-hidden="true" /></button></header>
+        <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><ClipboardList aria-hidden="true" /></span>Review flags</h2><button className="text-button" onClick={onReview}>View queue <ArrowRight aria-hidden="true" /></button></header>
         {review.loading ? <p className="panel-empty">Checking flags…</p> : review.error ? <p className="panel-empty">Could not load flags.</p> : orderedItems.length ? (
           <div className="compact-list">
             {orderedItems.slice(0, 5).map((item) => (
@@ -88,7 +89,7 @@ export default function OverviewPage(props: OverviewPageProps) {
           </div>
         ) : <p className="panel-empty">No open flags.</p>}
       </section> : <section className="data-panel">
-        <header className="data-panel__header"><h2>Recent batches</h2><button className="text-button" onClick={onViewPacks}>View packs <ArrowRight aria-hidden="true" /></button></header>
+        <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><FileCheck2 aria-hidden="true" /></span>Recent batches</h2><button className="text-button" onClick={onViewPacks}>View packs <ArrowRight aria-hidden="true" /></button></header>
         {(packError || plotError) && <p className="panel-empty">Could not check all batches.</p>}
         {statuses.length > 0 ? statuses.slice(0, 5).map(({ batch, label, tone }) => (
           <div key={batch.id} className="compact-list__item">
@@ -100,7 +101,7 @@ export default function OverviewPage(props: OverviewPageProps) {
 
       <aside className="overview-side">
         <section className="data-panel">
-          <header className="data-panel__header"><h2>Renewals</h2><button className="text-button" onClick={onViewRenewals}>View renewals <ArrowRight aria-hidden="true" /></button></header>
+          <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><RotateCcw aria-hidden="true" /></span>Renewals</h2><button className="text-button" onClick={onViewRenewals}>View renewals <ArrowRight aria-hidden="true" /></button></header>
           {lapsed.length > 0 ? lapsed.slice(0, 3).map((item) => (
             <div className="compact-list__item" key={item.household_id}>
               <div><strong>{item.name}</strong><span>{item.district}</span></div>
@@ -109,11 +110,16 @@ export default function OverviewPage(props: OverviewPageProps) {
           )) : <p className="panel-empty">No lapsed renewals.</p>}
         </section>
         <section className="data-panel">
-          <header className="data-panel__header"><h2>Suppliers</h2><button className="text-button" onClick={onViewSuppliers}>View suppliers <ArrowRight aria-hidden="true" /></button></header>
-          <div className="compact-list__item">
-            <span>{suppliers.filter((supplier) => supplier.status === "cleared").length} cleared</span>
-            <span>{suppliers.filter((supplier) => supplier.status !== "cleared").length} need attention</span>
-          </div>
+          <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><Users aria-hidden="true" /></span>Suppliers</h2><button className="text-button" onClick={onViewSuppliers}>View suppliers <ArrowRight aria-hidden="true" /></button></header>
+          {suppliers.length ? (
+            <div className="supplier-progress">
+              <div className="supplier-progress__counts">
+                <strong>{cleared} of {suppliers.length} cleared</strong>
+                <span>{suppliers.length - cleared} need attention</span>
+              </div>
+              <progress aria-label="Suppliers cleared" value={cleared} max={suppliers.length} />
+            </div>
+          ) : <p className="panel-empty">No suppliers yet.</p>}
         </section>
       </aside>
     </div>

@@ -182,6 +182,7 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
             <Settings aria-hidden="true" />
             Settings
           </button>
+          {isAdmin && <p className="navigation__label navigation__label--group">Administration</p>}
           {onChangeMill && <button className="navigation__item" type="button" onClick={onChangeMill}><Repeat2 aria-hidden="true" />Change mill</button>}
           {user.role === "admin" && <button className={`navigation__item${activePage === "mills" ? " navigation__item--active" : ""}`} type="button" onClick={() => openPage("mills")}><Building2 aria-hidden="true" />Manage mills</button>}
           {user.role === "admin" && <button className={`navigation__item${activePage === "users" ? " navigation__item--active" : ""}`} type="button" onClick={() => openPage("users")}><UserCog aria-hidden="true" />Manage users</button>}
@@ -189,7 +190,7 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
 
         <div className="sidebar__profile">
           <span className="avatar">{user.email.slice(0, 2).toUpperCase()}</span>
-          <span>
+          <span className="sidebar__account">
             <strong>{millProfile.mill?.name ?? (user.role === "admin" ? "Admin account" : "Mill account")}</strong>
             <small>{user.email}</small>
           </span>
