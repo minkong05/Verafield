@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, clearSession, getSession, households, login, me, mills, plots, rule, type Session } from "./api";
+import { ApiError, clearSession, fieldEvidence, fieldEvidenceDetail, getSession, households, login, me, mills, plots, rule, type Session } from "./api";
 import {
   cacheHouseholds, cacheMills, cachePlots, cachedHouseholds, cachedMills, cachedPlots,
   cachedRules, cachedVisit, listOutbox, queue, saveItem, serverId, type OfflineVisit,
 } from "./store";
+import { canOpenVisit, forgetOfficer, rememberOfficer, rememberedOfficer } from "./offlineAccess";
 import { prepareVisit, ruleKeys } from "./offline";
 import { syncOutbox } from "./sync";
 import CaptureForms from "./CaptureForms";
 import { DraftLoader, useFormDraft } from "./DraftForm";
 import type { FormDraft } from "./store";
 import OutboxRow, { syncLabels } from "./OutboxRow";
-import type { HouseholdCreate, HouseholdSummary, Mill, OutboxItem, PlotRecord, UUID, User } from "./types";
+import type { ExistingEvidence, HouseholdEvidence, HouseholdCreate, HouseholdSummary, Mill, OutboxItem, PlotRecord, UUID, User } from "./types";
 
 type Step = "mill" | "households" | "capture" | "sync";
 const MILL_KEY = "tapak.field.mill";
@@ -18,6 +19,11 @@ const MILL_KEY = "tapak.field.mill";
 export default function App() {
   const [session, setSession] = useState<Session | null>(getSession);
   const [user, setUser] = useState<User | null>(null);
+  const [signingInAgain, setSigningInAgain] = useState(false);
+  const [captureEdit, setCaptureEdit] = useState<OutboxItem | null>(null);
+  const [remoteEvidence, setRemoteEvidence] = useState<{ millId: UUID; evidence: HouseholdEvidence }>();
+  const [evidenceVersion, setEvidenceVersion] = useState(0);
+  const [accessClock, updateAccessClock] = useState(0);
   const [millList, setMillList] = useState<Mill[]>([]);
   const [millId, setMillId] = useState<UUID>(localStorage.getItem(MILL_KEY) ?? "");
   const activeMill = useRef(millId);
@@ -91,12 +97,16 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!session || !online) return;
+    let active = true;
     me().then((principal) => {
+      if (!active) return;
       setUser(principal);
-      if (principal.role === "admin") void reloadMills();
+      if (principal.role === "admin") { rememberOfficer(principal); void reloadMills(); }
+      else forgetOfficer();
     }).catch((error: unknown) => {
-      if (error instanceof ApiError && error.status === 401) setSession(null);
+      if (active && error instanceof ApiError && error.status === 401) setSession(null);
     });
+    return () => { active = false; };
   }, [session, online, reloadMills]);
   useEffect(() => {
     if (!millId || !session || !online || preparing) return;
@@ -135,7 +145,14 @@ export default function App() {
       const next = await login(String(data.get("email")), String(data.get("password")));
       const principal = await me();
       if (principal.role !== "admin") { clearSession(); setMessage("Field evidence collection requires a TAPAK admin account."); return; }
-      setUser(principal); setSession(next);
+      if (signingInAgain && officer && principal.id !== officer.id) {
+        clearSession();
+        setMessage("Sign in with the account that prepared this visit.");
+        return;
+      }
+      rememberOfficer(principal);
+      setUser(principal); setSession({ ...next, email: principal.email });
+      setSigningInAgain(false);
 
     } catch (error) { clearSession(); setMessage(error instanceof Error ? error.message : "Unable to sign in."); }
     finally { setBusy(false); }
@@ -160,6 +177,7 @@ export default function App() {
   function navigate(next: Step) {
     setMessage("");
     setEditing(null);
+    setCaptureEdit(null);
     setAdding(false);
     if (next === "households") setSearch("");
     setStep(next);
@@ -213,6 +231,7 @@ export default function App() {
   }
 
   async function sync() {
+    if (!getSession()) { setSession(null); setSigningInAgain(true); return; }
     setBusy(true); setMessage("");
     try {
       const before = await listOutbox(millId);
@@ -223,6 +242,7 @@ export default function App() {
       const needsAttention = after.filter((item) => item.status === "error" || item.status === "conflict");
       const waiting = after.filter((item) => item.status === "queued" || item.status === "syncing");
       setLastSync(new Date().toLocaleTimeString());
+      setEvidenceVersion((value) => value + 1);
       setMessage(`${synced.length} sent · ${needsAttention.length} need attention · ${waiting.length} waiting`);
       try { await cacheHouseholds(millId, await households(millId)); }
       catch { setMessage((summary) => `${summary}. Could not refresh households.`); }
@@ -247,31 +267,91 @@ export default function App() {
   const saved = prepared?.millId === millId ? prepared : undefined;
   const visit = saved?.visit;
   const readyIds = new Set(visit?.householdIds);
-  const directoryReady = !!visit && householdList.every((household) => readyIds.has(household.household_id));
+  const directoryReady = !!visit?.evidence && householdList.every((household) => readyIds.has(household.household_id));
   const downloaded = visit?.householdIds.length ?? 0;
   const rulesReady = saved?.rules === ruleKeys.length;
-  const ready = appCached && directoryReady && rulesReady;
+  const ready = appCached && directoryReady && rulesReady && canOpenVisit(rememberedOfficer(), visit?.access);
   const pending = items.filter((item) => item.status !== "synced").length;
   const term = search.trim().toLocaleLowerCase();
   const results = allHouseholds.filter(({ name, district }) =>
     `${name} ${district}`.toLocaleLowerCase().includes(term),
   );
+  const officer = rememberedOfficer();
+  const access = canOpenVisit(officer, visit?.access) ? visit?.access : undefined;
+  const offlineOnly = !session && Boolean(access) && Boolean(selected);
+  const canUseNetwork = online && Boolean(session);
+  const authorEmail = session?.email ?? officer?.email ?? "";
+  const householdServerId = selectedHousehold
+    ? localHouseholds.find((item) => item.localHouseholdId === selectedHousehold.id)?.serverId
+      ?? (householdList.some((row) => row.household_id === selectedHousehold.id) ? selectedHousehold.id : undefined)
+    : undefined;
+  const currentEvidence = remoteEvidence?.millId === millId
+    && remoteEvidence.evidence.household_id === householdServerId ? remoteEvidence.evidence : undefined;
+  const evidence = currentEvidence ?? visit?.evidence?.find((entry) => entry.household_id === householdServerId);
   const locked = busy || preparing;
+
+  useEffect(() => {
+    const expiry = Math.min(
+      session ? Date.parse(session.expiresAt) : Infinity,
+      access ? Date.parse(access.until) : Infinity,
+    );
+    if (!Number.isFinite(expiry)) return;
+    function checkAccess() {
+      if (session && !getSession()) setSession(null);
+      if (Date.now() >= expiry) updateAccessClock((value) => value + 1);
+    }
+    const timer = window.setTimeout(checkAccess, Math.max(0, expiry - Date.now()) + 10);
+    window.addEventListener("focus", checkAccess);
+    return () => { window.clearTimeout(timer); window.removeEventListener("focus", checkAccess); };
+  }, [session, access?.until, accessClock]);
+
+  useEffect(() => {
+    if (!householdServerId || !canUseNetwork) return;
+    let active = true;
+    fieldEvidence(millId, householdServerId).then(([result]) => {
+      if (active && result) setRemoteEvidence({ millId, evidence: result });
+    }).catch((error: unknown) => {
+      if (active && error instanceof ApiError && error.status === 401) setSession(null);
+    });
+    return () => { active = false; };
+  }, [millId, householdServerId, canUseNetwork, evidenceVersion]);
+
+  async function openExistingEvidence(record: ExistingEvidence) {
+    if (!householdServerId || !canUseNetwork) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await fieldEvidenceDetail(millId, householdServerId, record.kind, record.plot_id ?? undefined);
+      setCaptureEdit({
+        ...result, millId, kind: record.kind, status: "synced",
+        localHouseholdId: selectedHousehold!.id, localPlotId: record.plot_id ?? undefined, createdAt: "",
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) setSession(null);
+      else setMessage("Could not open this record. Try again.");
+    } finally { setBusy(false); }
+  }
   const signOut = () => {
     clearSession();
+    forgetOfficer();
+    setSigningInAgain(false);
     setSession(null);
     setUser(null);
     navigate("mill");
   };
 
-  if (!session) return <main className="shell login-shell">
+  if (!session && officer && millId && !prepared && !signingInAgain) {
+    return <main className="shell login-shell"><p role="status">Opening saved visit…</p></main>;
+  }
+  if ((!session && !offlineOnly) || signingInAgain) return <main className="shell login-shell">
     <section className="field-panel">
-      <h1>TAPAK Field Collector</h1>
-      {!online && <p>Connect to sign in.</p>}
+      <h1>{signingInAgain ? "Sign in to sync" : "TAPAK Field Collector"}</h1>
+      {!online && <p>{officer && visit?.access && !access ? "Offline access ended. Connect to sign in." : "Connect to sign in."}</p>}
       <form onSubmit={signIn}>
-        <label>Email<input name="email" type="email" autoComplete="username" required /></label>
+        <label>Email<input name="email" type="email" autoComplete="username" defaultValue={signingInAgain ? officer?.email : undefined} required /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         <button disabled={busy || !online}>Sign in</button>
+        {signingInAgain && offlineOnly && <button className="secondary" type="button" onClick={() => setSigningInAgain(false)}>Back to visit</button>}
       </form>
       {message && <p className="notice" role="alert">{message}</p>}
     </section>
@@ -284,13 +364,13 @@ export default function App() {
     <header className="field-topbar">
       <div><h1>Field Collector</h1>{selected && <p>{selected.name}</p>}</div>
       <div className="actions">
-        <span className={online && !directoryError ? "tag tag--ready" : "tag"}>{!online ? "Offline" : directoryError ? "Server unavailable" : "Online"}</span>
+        <span className={canUseNetwork && !directoryError ? "tag tag--ready" : "tag"}>{offlineOnly ? "Offline access" : !online ? "Offline" : directoryError ? "Server unavailable" : "Online"}</span>
         {selected && <button className="secondary" onClick={() => navigate("sync")} disabled={locked}>Sync{pending ? ` (${pending})` : ""}</button>}
         <button className="secondary" onClick={signOut} disabled={locked}>Sign out</button>
       </div>
     </header>
     <nav className="field-steps" aria-label="Field visit">
-      <button className="secondary" aria-current={step === "mill" ? "step" : undefined} onClick={() => navigate("mill")} disabled={locked}>Mill</button>
+      <button className="secondary" aria-current={step === "mill" ? "step" : undefined} onClick={() => navigate("mill")} disabled={locked || offlineOnly}>Mill</button>
       <button className="secondary" aria-current={step === "households" ? "step" : undefined} onClick={() => navigate("households")} disabled={locked || !selected}>Households</button>
       <button className="secondary" aria-current={step === "capture" ? "step" : undefined} onClick={() => navigate("capture")} disabled={locked || !selectedHousehold}>Capture</button>
     </nav>
@@ -320,12 +400,12 @@ export default function App() {
         </div>
         <dl className="readiness">
           <div><dt>App</dt><dd>{appCached ? "Saved for offline use" : "Offline app unavailable"}</dd></div>
-          <div><dt>Households and plots</dt><dd>{directoryReady ? `${downloaded} ${downloaded === 1 ? "household" : "households"} saved` : "Download needed"}</dd></div>
+          <div><dt>Households and evidence</dt><dd>{directoryReady ? `${downloaded} ${downloaded === 1 ? "household" : "households"} saved` : "Download needed"}</dd></div>
           <div><dt>Land rules</dt><dd>{saved?.rules ?? 0} of {ruleKeys.length} saved</dd></div>
         </dl>
-        {visit && <p className="muted">Last downloaded {new Date(visit.preparedAt).toLocaleString()}</p>}
+        {access && <p className="muted">Offline access until {new Date(access.until).toLocaleString()}</p>}
         {!appCached && <p className="muted">Open the installed app or production preview for offline reloads.</p>}
-        <button type="button" onClick={prepareForField} disabled={!online || locked}>
+        <button type="button" onClick={prepareForField} disabled={!canUseNetwork || locked}>
           {preparing ? "Downloading visit…" : visit ? "Update offline data" : "Prepare for offline"}
         </button>
       </section>
@@ -333,7 +413,7 @@ export default function App() {
       <section className="field-panel">
         {adding ? <>
           <h2>Add household</h2>
-          <HouseholdDraft email={session.email} millId={millId} onSubmit={addHousehold} onCancel={() => setAdding(false)} />
+          <HouseholdDraft email={authorEmail} millId={millId} onSubmit={addHousehold} onCancel={() => setAdding(false)} />
         </> : <>
           <div className="section-heading">
             <h2>Find a household</h2>
@@ -355,19 +435,24 @@ export default function App() {
         <div><h2>{selectedHousehold.name}</h2><p className="muted">{selectedHousehold.district}</p></div>
         <button className="secondary" onClick={() => navigate("households")} disabled={locked}>Back to households</button>
       </div>
-      <CaptureForms key={selectedHousehold.id} millId={millId} householdId={selectedHousehold.id}
-        email={session.email} items={items} plots={plotList} onSaved={refresh} />
+      <CaptureForms key={captureEdit?.id ?? selectedHousehold.id} millId={millId} householdId={selectedHousehold.id}
+        email={authorEmail} items={items} plots={plotList} onSaved={refresh}
+        edit={captureEdit ?? undefined} onCancel={() => setCaptureEdit(null)}
+        evidence={evidence?.records} evidenceUnknown={Boolean(householdServerId) && !evidence}
+        openingExisting={locked} onOpenExisting={canUseNetwork ? openExistingEvidence : undefined} />
     </section>}
 
     {selected && step === "sync" && <section className="field-panel">
       <div className="section-heading">
         <h2>Sync</h2>
-        <button onClick={sync} disabled={!online || locked || !!editing}>{busy ? "Syncing…" : "Sync now"}</button>
+        {offlineOnly ? (
+          <button disabled={!online} onClick={() => { setMessage(""); setSigningInAgain(true); }}>Sign in to sync</button>
+        ) : <button onClick={sync} disabled={!canUseNetwork || locked || !!editing}>{busy ? "Syncing…" : "Sync now"}</button>}
       </div>
       <p>{pending} to send or fix{lastSync && ` · Last checked at ${lastSync}`}</p>
       {editing && <div className="correction-editor" ref={editorRef} tabIndex={-1} key={editing.id}>
-        {editing.kind === "household" ? <HouseholdDraft email={session.email} millId={millId} edit={editing} onSubmit={addHousehold} onCancel={() => setEditing(null)} /> :
-          <CaptureForms millId={millId} householdId={editing.localHouseholdId} email={session.email}
+        {editing.kind === "household" ? <HouseholdDraft email={authorEmail} millId={millId} edit={editing} onSubmit={addHousehold} onCancel={() => setEditing(null)} /> :
+          <CaptureForms millId={millId} householdId={editing.localHouseholdId} email={authorEmail}
             items={items} plots={[]} onSaved={refresh} edit={editing} onCancel={() => setEditing(null)} />}
       </div>}
       {items.length ? <ul className="sync-list">{items.map((item) => <OutboxRow key={item.id} item={item} onEdit={(record) => {

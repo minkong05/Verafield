@@ -1,9 +1,12 @@
 import { openDB } from "idb";
-import type { HouseholdSummary, LandDocumentRule, Mill, OutboxItem, OutboxKind, OutboxPayload, PlotRecord, CorrectionState, UUID } from "./types";
+import type { VisitAccess } from "./offlineAccess";
+import type { HouseholdEvidence, HouseholdSummary, LandDocumentRule, Mill, OutboxItem, OutboxKind, OutboxPayload, PlotRecord, CorrectionState, UUID } from "./types";
 
 export interface OfflineVisit {
   preparedAt: string;
   householdIds: UUID[];
+  evidence?: HouseholdEvidence[];
+  access?: VisitAccess;
 }
 
 const db = openDB("tapak-field-v1", 4, { upgrade(database) {
@@ -69,10 +72,14 @@ export async function saveVisit(
   households: HouseholdSummary[],
   plots: PlotRecord[],
   rules: LandDocumentRule[],
+  evidence: HouseholdEvidence[],
+  access: VisitAccess,
 ): Promise<OfflineVisit> {
   const visit = {
     preparedAt: new Date().toISOString(),
     householdIds: households.map((household) => household.household_id),
+    evidence,
+    access,
   };
   const transaction = (await db).transaction(
     ["visits", "households", "plots", "rules", "mapping"], "readwrite",

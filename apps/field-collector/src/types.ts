@@ -22,6 +22,17 @@ export type OutboxStatus = "draft" | "queued" | "syncing" | "synced" | "conflict
 export type OutboxPayload = HouseholdCreate | GapAssessmentCreate | LandOwnershipAssessmentCreate | LabourDeclarationCreate | ConsentRecordCreate | PlotCreate | FieldVerificationCheckCreate;
 export interface OutboxItem { id: UUID; millId: UUID; kind: OutboxKind; localHouseholdId: UUID; localPlotId?: UUID; payload: OutboxPayload; status: OutboxStatus; attempted?: boolean; error?: string; invalidFields?: string[]; serverId?: UUID; resultStatus?: string; createdAt: string; correction?: CorrectionState; waitingFor?: "household" | "plot"; }
 
+export interface ExistingEvidence {
+  id: UUID;
+  kind: Exclude<OutboxKind, "household">;
+  plot_id: UUID | null;
+}
+
+export interface HouseholdEvidence {
+  household_id: UUID;
+  records: ExistingEvidence[];
+}
+
 export interface CorrectionState {
   reason: string;
   sourceId?: UUID;
