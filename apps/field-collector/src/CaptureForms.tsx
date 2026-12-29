@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import * as exifr from "exifr";
 import FieldSelect from "./FieldSelect";
+import FieldIcon from "./FieldIcon";
 import { fixed, localDateTimeToIso, parsePolygon, polygonMetrics } from "./geo";
 import { cachedRules, queue, saveItem, type FormDraft } from "./store";
 import { DraftLoader, useFormDraft } from "./DraftForm";
 import type { ConsentRecordCreate, DocumentType, EvidenceCategory, ExistingEvidence, FieldVerificationCheckCreate, GapAssessmentCreate, LabourDeclarationCreate, LandDocumentRule, LandOwnershipAssessmentCreate, LandType, MalaysiaState, OutboxItem, OutboxPayload, OutboxKind, PlotCreate, PlotRecord, UUID } from "./types";
 
-import { evidenceNames, syncLabels } from "./OutboxRow";
+import { evidenceNames } from "./OutboxRow";
 import { landTypes } from "./offline";
 
 const evidenceStatuses = [
@@ -29,6 +30,8 @@ interface Props {
   items: OutboxItem[];
   plots: PlotRecord[];
   onSaved: () => Promise<void>;
+  section?: OutboxKind;
+  onSelectSection?: (section?: OutboxKind) => void;
   edit?: OutboxItem;
   onCancel?: () => void;
   evidence?: ExistingEvidence[];
@@ -38,9 +41,11 @@ interface Props {
 }
 export default function CaptureForms(props: Props) {
   const { millId, householdId, email, items, plots, edit, evidence, evidenceUnknown, onOpenExisting, openingExisting } = props;
-  const [kind, setKind] = useState<OutboxKind>(edit?.kind ?? "gap");
+  const { section, onSelectSection } = props;
+  const kind = edit?.kind ?? section ?? "gap";
   const [selectedPlot, setPlotId] = useState<UUID>("");
-  const [version, setVersion] = useState(0);
+  const showOptions = !edit && !section;
+  useEffect(() => { if (!edit) window.scrollTo(0, 0); }, [edit, section]);
   const householdItems = items.filter((item) => item.localHouseholdId === householdId && !item.correction);
   const localPlots = householdItems.filter((item) => item.kind === "plot" && item.localPlotId);
   const plotOptions = [
@@ -58,24 +63,35 @@ export default function CaptureForms(props: Props) {
   const existingRecord = evidence?.find((item) => item.kind === kind && (kind !== "field" || item.plot_id === serverPlotId));
   const statusUnknown = !edit && evidenceUnknown && kind !== "plot";
   const draftKey = JSON.stringify([email, millId, householdId, kind, kind === "field" ? plotId : "", edit?.id]);
-  return <div className="capture">
-    {!edit && <nav className="capture-tabs" aria-label="Evidence checklist">
+  if (showOptions) return <section className="evidence-options" aria-labelledby="evidence-heading">
+    <h2 id="evidence-heading">Evidence</h2>
+    <ul className="field-choices" aria-label="Evidence sections">
       {sections.map(([section, title]) => {
         const records = householdItems.filter((item) => item.kind === section);
-        const status = records.some((item) => item.status === "error" || item.status === "conflict")
-          ? "Needs attention" : records.some((item) => item.status !== "synced")
-            ? "Saved on this device" : records.length ? syncLabels.synced
-              : section === "plot" && plots.length ? `${plots.length} saved`
-                : evidence?.some((item) => item.kind === section) ? "On file"
-                  : evidenceUnknown ? "Status unavailable" : "Not captured";
-        return <button key={section} type="button" aria-pressed={kind === section}
-          className={kind === section ? "active" : "secondary"}
-          onClick={() => { setKind(section); }}>
-          {title}<small>{status}</small>
-        </button>;
+        const status = records.some((item) => item.status === "error" || item.status === "conflict") ? "Needs attention"
+          : records.some((item) => item.status !== "synced") ? "Saved here"
+          : section === "plot" && plotOptions.length ? String(plotOptions.length)
+          : records.length || evidence?.some((item) => item.kind === section) ? "On file" : "";
+        return <li key={section}>
+          <button type="button" className="field-choice" onClick={() => onSelectSection?.(section)}>
+            <span className="field-tile-icon"><FieldIcon name={section === "plot" ? "plot" : section === "field" ? "capture" : "document"} /></span>
+            <span className="field-choice__body"><strong>{title}</strong></span>
+            {status && <span className="field-choice__status">{status}</span>}
+            <FieldIcon name="forward" />
+          </button>
+        </li>;
       })}
-    </nav>}
+    </ul>
+  </section>;
 
+  return <div className="capture">
+    {kind === "field" && !edit && !plotId ? (
+      <div className="field-empty">
+        <FieldIcon name="plot" />
+        <p>Add a plot before recording a field check.</p>
+        <button type="button" className="secondary" onClick={() => onSelectSection?.("plot")}>Add plot</button>
+      </div>
+    ) : <>
     {kind === "field" && !edit && (
       <FieldSelect label="Plot" value={plotId} onSelect={setPlotId} placeholder="No plots"
         options={plotOptions.map((plot) => ({ value: plot.id, label: `${plot.label} (${plot.status})` }))} />
@@ -94,12 +110,13 @@ export default function CaptureForms(props: Props) {
     ) : statusUnknown ? (
       <p className="notice">Evidence status unavailable. Check this household online before capturing.</p>
     ) : (
-      <DraftLoader key={JSON.stringify([draftKey, version])} draftKey={draftKey}>
+      <DraftLoader key={draftKey} draftKey={draftKey}>
         {(initial) => <EvidenceForm {...props} kind={kind} plotId={plotId}
           householdItems={householdItems} initial={initial} draftKey={draftKey} onPlotChange={setPlotId}
-          onReset={() => setVersion((value) => value + 1)} />}
+          onReset={() => { if (!edit) onSelectSection?.(); }} />}
       </DraftLoader>
     )}
+    </>}
   </div>;
 }
 
@@ -288,7 +305,6 @@ function EvidenceForm({ millId, householdId, email, onSaved, edit, onCancel, kin
       {kind === "field" && <><input type="hidden" name="checkin_exact" value={checkinAtExact} /><input type="hidden" name="photo_exact" value={photoAtExact} />
 <button type="button" className="secondary" onClick={capturePosition}>Capture GNSS check-in</button><div className="form-pair"><label>GNSS latitude<input name="checkin_lat" aria-invalid={invalid("gnss_checkin_lat")} type="number" step="any" value={checkinLat} onChange={(event) => setCheckinLat(event.target.value)} required /></label><label>GNSS longitude<input name="checkin_lon" aria-invalid={invalid("gnss_checkin_lon")} type="number" step="any" value={checkinLon} onChange={(event) => setCheckinLon(event.target.value)} required /></label></div><label>GNSS check-in time<input name="checkin_at" aria-invalid={invalid("gnss_checkin_at")} type="datetime-local" value={checkinAt} onChange={(event) => { event.stopPropagation(); setCheckinAt(event.target.value); setCheckinAtExact(""); draft.save({ checkin_exact: [""] }); }} required /></label><label>Read GPS and time from photo<input type="file" accept="image/*" onChange={(event) => void readPhoto(event.target.files?.[0])} /></label><div className="form-pair"><label>Photo latitude<input name="photo_lat" aria-invalid={invalid("photo_lat")} type="number" step="any" value={photoLat} onChange={(event) => setPhotoLat(event.target.value)} required /></label><label>Photo longitude<input name="photo_lon" aria-invalid={invalid("photo_lon")} type="number" step="any" value={photoLon} onChange={(event) => setPhotoLon(event.target.value)} required /></label></div><label>Photo taken time<input name="photo_at" aria-invalid={invalid("photo_taken_at")} type="datetime-local" value={photoAt} onChange={(event) => { event.stopPropagation(); setPhotoAt(event.target.value); setPhotoAtExact(""); draft.save({ photo_exact: [""] }); }} required /></label><label>Title area (ha)<input name="title_area" aria-invalid={invalid("title_area_ha")} defaultValue={draft.value("title_area", field?.title_area_ha)} type="number" step="0.0001" min="0.0001" required /></label></>}
       {needsReason && <label>Reason for correction<textarea name="reason" defaultValue={draft.value("reason", edit?.correction?.reason)} maxLength={1000} required /></label>}
-      {edit && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
       <button type="submit" disabled={busy || (!edit && existing) || (kind === "land" && !rule) || (kind === "field" && !plotId)}>{edit ? "Save correction" : `Save ${evidenceNames[kind].toLowerCase()}`}</button>
       {(message || draft.status) && <p role="status" className="notice">{message || draft.status}</p>}
   </form>;

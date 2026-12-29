@@ -15,10 +15,12 @@ export default function OutboxRow({ item, onEdit }: {
   onEdit: (item: OutboxItem) => void;
 }) {
   const review = item.correction?.review;
-  const status = review === "pending" ? "Awaiting review"
+  const status = item.status === "queued" && item.attempted ? "Retry needed"
+    : item.status === "queued" && item.waitingFor ? `Waiting for ${item.waitingFor}`
+    : review === "pending" ? "Awaiting review"
     : review === "approved" ? "Approved"
     : review === "rejected" ? "Returned"
-    : syncLabels[item.status];
+    : item.status === "queued" ? "To send" : syncLabels[item.status];
   const canEdit = ["synced", "error", "conflict", "queued"].includes(item.status)
     && !(item.status === "queued" && item.attempted)
     && review !== "pending";
@@ -31,11 +33,12 @@ export default function OutboxRow({ item, onEdit }: {
       <strong>{evidenceNames[item.kind]}</strong>
       <span className={tone ? `tag tag--${tone}` : "tag"}>{status}</span>
     </div>
-    {item.waitingFor && <p>Waiting for {item.waitingFor} to sync.</p>}
-    {(item.error || item.correction?.reviewNote) && <p>{item.error ?? item.correction?.reviewNote}</p>}
-    {item.status === "queued" && item.attempted && <p>Sync again to confirm this record.</p>}
+    {review === "rejected" && item.correction?.reviewNote && <p>{item.correction.reviewNote}</p>}
+    {item.status === "error" && item.error && <p>{item.error}</p>}
+    {item.status === "conflict" && <p>Already on file. Propose a correction if it needs changes.</p>}
+    {item.status === "queued" && item.attempted && <p>Send again to confirm it arrived.</p>}
     {canEdit && <button className="secondary" type="button" onClick={() => onEdit(item)}>
-      {item.status === "synced" || item.status === "conflict" ? "Propose correction" : "Edit record"}
+      {review === "rejected" ? "Revise correction" : item.status === "synced" || item.status === "conflict" ? "Propose correction" : "Edit record"}
     </button>}
   </li>;
 }

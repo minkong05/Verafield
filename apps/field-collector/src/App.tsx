@@ -11,8 +11,9 @@ import CaptureForms from "./CaptureForms";
 import FieldIcon from "./FieldIcon";
 import { DraftLoader, useFormDraft } from "./DraftForm";
 import type { FormDraft } from "./store";
-import OutboxRow, { syncLabels } from "./OutboxRow";
-import type { ExistingEvidence, HouseholdEvidence, HouseholdCreate, HouseholdSummary, Mill, OutboxItem, PlotRecord, UUID, User } from "./types";
+import { evidenceNames, syncLabels } from "./OutboxRow";
+import SyncWorkspace, { groupSyncItems } from "./SyncWorkspace";
+import type { ExistingEvidence, HouseholdEvidence, HouseholdCreate, HouseholdSummary, Mill, OutboxItem, OutboxKind, PlotRecord, UUID, User } from "./types";
 
 type Step = "mill" | "households" | "capture" | "sync";
 const MILL_KEY = "tapak.field.mill";
@@ -22,6 +23,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [signingInAgain, setSigningInAgain] = useState(false);
   const [captureEdit, setCaptureEdit] = useState<OutboxItem | null>(null);
+  const [captureSection, setCaptureSection] = useState<OutboxKind>();
   const [remoteEvidence, setRemoteEvidence] = useState<{ millId: UUID; evidence: HouseholdEvidence }>();
   const [evidenceVersion, setEvidenceVersion] = useState(0);
   const [accessClock, updateAccessClock] = useState(0);
@@ -46,7 +48,6 @@ export default function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [lastSync, setLastSync] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const [outbox, directory, visit, rules] = await Promise.all([
@@ -170,7 +171,6 @@ export default function App() {
     setMillId(id);
     setPlotList([]);
     setSelectedHouseholdId("");
-    setLastSync(null);
     setDirectoryError("");
     navigate("households");
   }
@@ -179,9 +179,23 @@ export default function App() {
     setMessage("");
     setEditing(null);
     setCaptureEdit(null);
+    setCaptureSection(undefined);
     setAdding(false);
     if (next === "households") setSearch("");
     setStep(next);
+  }
+
+  function openEvidenceList() {
+    setMessage("");
+    setCaptureEdit(null);
+    setCaptureSection(undefined);
+  }
+
+  function backFromCapture() {
+    setMessage("");
+    if (captureEdit) setCaptureEdit(null);
+    else if (captureSection) openEvidenceList();
+    else navigate("households");
   }
 
   function openHousehold(id: UUID) {
@@ -239,11 +253,14 @@ export default function App() {
       const after = await listOutbox(millId);
       const syncedBefore = new Set(before.filter((item) => item.status === "synced").map((item) => item.id));
       const synced = after.filter((item) => item.status === "synced" && !syncedBefore.has(item.id));
-      const needsAttention = after.filter((item) => item.status === "error" || item.status === "conflict");
-      const waiting = after.filter((item) => item.status === "queued" || item.status === "syncing");
-      setLastSync(new Date().toLocaleTimeString());
+      const { attention, waiting } = groupSyncItems(after);
       setEvidenceVersion((value) => value + 1);
-      setMessage(`${synced.length} sent · ${needsAttention.length} need attention · ${waiting.length} waiting`);
+      const result = [
+        synced.length ? `${synced.length} sent` : "",
+        attention.length ? `${attention.length} to fix` : "",
+        waiting.length ? `${waiting.length} waiting` : "",
+      ].filter(Boolean).join(" · ");
+      setMessage(result || "Review status checked.");
       try { await cacheHouseholds(millId, await households(millId)); }
       catch { setMessage((summary) => `${summary}. Could not refresh households.`); }
     }
@@ -271,7 +288,8 @@ export default function App() {
   const downloaded = visit?.householdIds.length ?? 0;
   const rulesReady = saved?.rules === ruleKeys.length;
   const ready = appCached && directoryReady && rulesReady && canOpenVisit(rememberedOfficer(), visit?.access);
-  const pending = items.filter((item) => item.status !== "synced").length;
+  const syncGroups = groupSyncItems(items);
+  const pending = syncGroups.waiting.length + syncGroups.attention.length;
   const term = search.trim().toLocaleLowerCase();
   const results = allHouseholds.filter(({ name, district }) =>
     `${name} ${district}`.toLocaleLowerCase().includes(term),
@@ -289,13 +307,7 @@ export default function App() {
     && remoteEvidence.evidence.household_id === householdServerId ? remoteEvidence.evidence : undefined;
   const evidence = currentEvidence ?? visit?.evidence?.find((entry) => entry.household_id === householdServerId);
   const locked = busy || preparing;
-  const showAdd = Boolean(selected) && step === "households" && !adding;
-  const destinations: { id: Step; label: string; unavailable: boolean }[] = [
-    { id: "mill", label: "Mill", unavailable: offlineOnly },
-    { id: "households", label: "Households", unavailable: !selected },
-    { id: "capture", label: "Capture", unavailable: !selectedHousehold },
-    { id: "sync", label: "Sync", unavailable: !selected },
-  ];
+  const choosingMill = step === "mill" || !selected;
   const prepareLabel = visit ? "Update offline data" : "Prepare for offline";
 
   useEffect(() => { window.scrollTo(0, 0); }, [step, adding]);
@@ -370,90 +382,108 @@ export default function App() {
     <section className="field-panel"><h1>Admin access required</h1><button onClick={signOut}>Sign out</button></section>
   </main>;
 
-  return <main className="shell field-workspace">
-    <header className="field-masthead">
+  const notice = message && <p className="notice" role="status">{message}</p>;
+  const masthead = !choosingMill && (
+    <div className="field-masthead">
       <div className="field-identity">
         <span className="field-identity__mark" aria-hidden="true">T</span>
         <div>
-          <span>Field Collector</span>
           {selected && <strong>{selected.name}</strong>}
         </div>
       </div>
       <div className="field-tools">
-        <span className={canUseNetwork && !directoryError ? "field-connection field-connection--online" : "field-connection"}>
-          {offlineOnly ? "Offline access" : !online ? "Offline" : directoryError ? "Server unavailable" : "Online"}
-        </span>
+        {(offlineOnly || !online || directoryError) && <span className="field-connection">
+          {offlineOnly ? "Offline access" : !online ? "Offline" : "Server unavailable"}
+        </span>}
         <details className="field-account">
           <summary aria-label="Account"><FieldIcon name="account" /></summary>
           <div className="field-account__menu">
             <span>{authorEmail}</span>
+            {!offlineOnly && <button className="secondary" type="button" disabled={locked} onClick={() => navigate("mill")}>Change mill</button>}
             <button className="secondary" type="button" onClick={signOut} disabled={locked}>Sign out</button>
           </div>
         </details>
       </div>
-    </header>
+    </div>
+  );
 
-    {message && <p className="notice" role="status">{message}</p>}
+  return <main className="shell field-workspace">
+    {!choosingMill && step === "households" && !adding && <header className="field-hero household-hero">
+      {masthead}
+      <div className="field-page-heading">
+        <h1 id="households-heading">Households</h1>
+        <button type="button" className="field-page-add" aria-label="Add household" disabled={locked}
+          onClick={() => setAdding(true)}><FieldIcon name="plus" /> Add</button>
+      </div>
+      <label className="household-search">
+        <FieldIcon name="search" />
+        <input type="search" aria-label="Search by name or district" placeholder="Search name or district"
+          value={search} onChange={(event) => setSearch(event.target.value)} />
+      </label>
+    </header>}
 
-    {(step === "mill" || !selected) && <section className="field-panel">
-      <div className="section-heading">
-        <h1>Choose a mill</h1>
-        <button className="secondary" type="button" disabled={!online || loadingMills || locked} onClick={() => void reloadMills()}>
-          {loadingMills ? "Loading…" : "Refresh"}
-        </button>
-      </div>
-      <div className="household-list">
-        {millList.filter((mill) => mill.is_active).map((mill) => <button key={mill.id} type="button" className="record-card" disabled={locked} onClick={() => chooseMill(mill.id)}>
-          <strong>{mill.name}</strong><span>{mill.state === "sabah" ? "Sabah" : "Sarawak"}</span>
-        </button>)}
-      </div>
-      {!loadingMills && !millList.some((mill) => mill.is_active) && <p>{online ? "No active mills." : "Connect to download your mills."}</p>}
+    {choosingMill && <section className="field-screen mill-screen" aria-labelledby="mill-heading">
+      <header className="field-hero mill-screen__intro">
+        {selected ? <button type="button" className="field-back" onClick={() => navigate("households")}>
+          <FieldIcon name="back" /> Back to households
+        </button> : <>
+          <span className="mill-screen__icon"><FieldIcon name="mill" /></span>
+          <button type="button" className="field-text-button" onClick={signOut}>Sign out</button>
+        </>}
+        <h1 id="mill-heading">{selected ? "Change mill" : "Choose a mill"}</h1>
+      </header>
+      {notice}
+      <ul className="field-choices" aria-label="Available mills">
+        {millList.filter((mill) => mill.is_active).map((mill) => (
+          <li key={mill.id}>
+            <button type="button" className="field-choice" disabled={locked} onClick={() => chooseMill(mill.id)}>
+              <span className="field-tile-icon"><FieldIcon name="mill" /></span>
+              <span className="field-choice__body"><strong>{mill.name}</strong><small>{mill.state === "sabah" ? "Sabah" : "Sarawak"}</small></span>
+              {mill.id === millId && <span className="field-choice__status">{pending ? `${pending} to sync` : "Current"}</span>}
+              <FieldIcon name={mill.id === millId ? "check" : "forward"} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!millList.some((mill) => mill.is_active) && <p className="field-feedback" role="status">
+        {loadingMills ? "Loading mills…" : online ? "No mills available." : "Connect to load mills."}
+      </p>}
+      {!millList.some((mill) => mill.is_active) && online && !loadingMills && (
+        <button type="button" className="secondary" onClick={() => void reloadMills()}>Try again</button>
+      )}
     </section>}
 
     {selected && step === "households" && (
-      adding ? <section className="field-panel">
-        <h1>Add household</h1>
-        <HouseholdDraft email={authorEmail} millId={millId} onSubmit={addHousehold} onCancel={() => setAdding(false)} />
-      </section> : <section className="household-screen" aria-labelledby="households-heading">
-        <header className="household-screen__heading">
-          <h1 id="households-heading">Households</h1>
+      adding ? <section className="field-screen">
+        <header className="field-hero">
+          {masthead}
+          <button type="button" className="field-back" onClick={() => setAdding(false)} disabled={locked}>
+            <FieldIcon name="back" /> Back to households
+          </button>
+          <h1>Add household</h1>
         </header>
-
-        <label className="household-search">
-          <FieldIcon name="search" />
-          <input type="search" aria-label="Search by name or district" placeholder="Search name or district"
-            value={search} onChange={(event) => setSearch(event.target.value)} />
-        </label>
-
-        <div className="visit-prep">
+        {notice}
+        <HouseholdDraft email={authorEmail} millId={millId} onSubmit={addHousehold} />
+      </section> : <section className="household-screen" aria-labelledby="households-heading">
+        {notice}
+        <div className="visit-prep" data-ready={ready}>
           <details className="visit-prep__details">
             <summary>
-              <span className="field-tile-icon"><FieldIcon name="download" /></span>
-              <span className="visit-prep__label">
-                <strong>Offline visit</strong>
-                <small role="status" className={ready ? "visit-prep__ready" : undefined}>
-                  {ready ? "Ready offline" : preparing ? "Downloading…" : "Setup needed"}
-                </small>
-              </span>
+              <FieldIcon name={ready ? "check" : "download"} />
+              <span role="status">{preparing ? "Downloading visit…" : ready ? "Ready offline" : appCached ? "Offline visit" : "Offline reopening unavailable"}</span>
               <FieldIcon name="down" />
             </summary>
             <div className="visit-prep__body">
-              <dl className="readiness">
-                <div><dt>App</dt><dd>{appCached ? "Available on this device" : "Offline reopening unavailable"}</dd></div>
-                <div><dt>Households and evidence</dt><dd>{directoryReady ? `${downloaded} saved` : "Download needed"}</dd></div>
-                <div><dt>Land rules</dt><dd>{saved?.rules ?? 0} of {ruleKeys.length} saved</dd></div>
-              </dl>
-              {access && <p className="muted">Offline access until {new Date(access.until).toLocaleString()}</p>}
-              {!appCached && <p className="muted">Use the installed app or production site to reopen visits offline.</p>}
-              {ready && <button className="secondary" type="button" onClick={prepareForField} disabled={!canUseNetwork || locked}>
-                {prepareLabel}
-              </button>}
+              {ready && access ? <>
+                <p>{downloaded} {downloaded === 1 ? "household" : "households"} saved with evidence and land rules.</p>
+                <p>Available until {new Date(access.until).toLocaleString()}.</p>
+                {canUseNetwork && <button className="field-text-button" type="button" disabled={locked} onClick={prepareForField}>Update offline data</button>}
+              </> : <p>{!appCached ? "Open the installed app or production site to prepare this device."
+                : !canUseNetwork ? "Connect to download the visit." : "Download households and evidence before leaving coverage."}</p>}
             </div>
           </details>
-          {!ready && <button className="secondary visit-prep__action" type="button" aria-label={prepareLabel}
-            onClick={prepareForField} disabled={!canUseNetwork || locked}>
-            {preparing ? "Loading…" : visit ? "Update" : "Prepare"}
-          </button>}
+          {!ready && appCached && canUseNetwork && <button className="secondary visit-prep__action" type="button"
+            aria-label={prepareLabel} onClick={prepareForField} disabled={locked}>{visit ? "Update" : "Download"}</button>}
         </div>
 
         {directoryError && <p className="notice" role="status">{directoryError} Showing saved households.</p>}
@@ -463,76 +493,88 @@ export default function App() {
               <button type="button" className="household-result" disabled={locked} onClick={() => openHousehold(household.id)}>
                 <span className="field-tile-icon"><FieldIcon name="households" /></span>
                 <span className="household-result__identity"><strong>{household.name}</strong><small>{household.district}</small></span>
-                <small className="household-result__status">
-                  {household.status in syncLabels ? syncLabels[household.status as keyof typeof syncLabels] : household.status[0].toUpperCase() + household.status.slice(1)}
-                </small>
+                {household.status !== "pending" && household.status !== "synced" && (
+                  <small className="household-result__status">
+                    {household.status in syncLabels ? syncLabels[household.status as keyof typeof syncLabels] : household.status[0].toUpperCase() + household.status.slice(1)}
+                  </small>
+                )}
                 <FieldIcon name="forward" />
               </button>
             </li>
           ))}
-        </ul> : <div className="household-empty" role="status">
+        </ul> : <div className="field-empty" role="status">
           <span className="field-tile-icon"><FieldIcon name={term ? "search" : "households"} /></span>
-          <strong>{loadingDirectory ? "Loading households…" : term ? "No matches" : "No households yet"}</strong>
-          {!loadingDirectory && <p>{term ? "Try another name or district." : "Add a household to start a visit."}</p>}
+          <p>{loadingDirectory ? "Loading households…" : term ? "No households match your search" : "No households yet"}</p>
         </div>}
       </section>
     )}
 
-    {selected && selectedHousehold && step === "capture" && <section className="field-panel">
-      <div className="section-heading">
-        <div><h1>{selectedHousehold.name}</h1><p className="muted">{selectedHousehold.district}</p></div>
-        <button className="secondary" onClick={() => navigate("households")} disabled={locked}>Back to households</button>
-      </div>
-      <CaptureForms key={captureEdit?.id ?? selectedHousehold.id} millId={millId} householdId={selectedHousehold.id}
+    {selected && selectedHousehold && step === "capture" && <section className="field-screen">
+      <header className="field-hero">
+        {masthead}
+        <div className="evidence-navigation">
+          <button type="button" className="breadcrumb-back" onClick={backFromCapture} disabled={locked}
+            aria-label={captureEdit ? "Back to record" : captureSection ? "Back to evidence" : "Back to households"}>
+            <FieldIcon name="back" />
+          </button>
+          <nav className="evidence-breadcrumbs" aria-label="Breadcrumb">
+            <ol>
+              <li><button type="button" onClick={() => navigate("households")} disabled={locked}>Households</button></li>
+              <li>
+                <span className="breadcrumb-separator" aria-hidden="true">/</span>
+                {captureSection ? (
+                  <button type="button" onClick={openEvidenceList} disabled={locked}>Evidence</button>
+                ) : <span aria-current="page">Evidence</span>}
+              </li>
+              {captureSection && <li>
+                <span className="breadcrumb-separator" aria-hidden="true">/</span>
+                <span aria-current="page">{captureEdit ? "Edit record" : captureSection === "plot" ? "Plots" : evidenceNames[captureSection]}</span>
+              </li>}
+            </ol>
+          </nav>
+        </div>
+        <div className="field-page-heading">
+          <div><h1>{selectedHousehold.name}</h1><p>{selectedHousehold.district}</p></div>
+        </div>
+      </header>
+      {notice}
+      <CaptureForms key={selectedHousehold.id} millId={millId} householdId={selectedHousehold.id}
         email={authorEmail} items={items} plots={plotList} onSaved={refresh}
+        section={captureSection} onSelectSection={setCaptureSection}
         edit={captureEdit ?? undefined} onCancel={() => setCaptureEdit(null)}
         evidence={evidence?.records} evidenceUnknown={Boolean(householdServerId) && !evidence}
         openingExisting={locked} onOpenExisting={canUseNetwork ? openExistingEvidence : undefined} />
     </section>}
 
-    {selected && step === "sync" && <section className="field-panel">
-      <div className="section-heading">
-        <h1>Sync</h1>
-        {offlineOnly ? (
-          <button disabled={!online} onClick={() => { setMessage(""); setSigningInAgain(true); }}>Sign in to sync</button>
-        ) : <button onClick={sync} disabled={!canUseNetwork || locked || !!editing}>{busy ? "Syncing…" : "Sync now"}</button>}
-      </div>
-      <p>{pending} to send or fix{lastSync && ` · Last checked at ${lastSync}`}</p>
-      {editing && <div className="correction-editor" ref={editorRef} tabIndex={-1} key={editing.id}>
-        {editing.kind === "household" ? <HouseholdDraft email={authorEmail} millId={millId} edit={editing} onSubmit={addHousehold} onCancel={() => setEditing(null)} /> :
-          <CaptureForms millId={millId} householdId={editing.localHouseholdId} email={authorEmail}
-            items={items} plots={[]} onSaved={refresh} edit={editing} onCancel={() => setEditing(null)} />}
-      </div>}
-      {items.length ? <ul className="sync-list">{items.map((item) => <OutboxRow key={item.id} item={item} onEdit={(record) => {
-        if (!locked) setEditing(record);
-      }} />)}</ul> : <p>No records on this device.</p>}
-    </section>}
+    {selected && step === "sync" && (
+      <SyncWorkspace masthead={masthead} groups={syncGroups} householdNames={new Map(allHouseholds.map(({ id, name }) => [id, name]))}
+        online={online} offlineOnly={offlineOnly} busy={busy} locked={locked}
+        message={message} onSync={sync} onSignIn={() => { setMessage(""); setSigningInAgain(true); }}
+        onEditBack={() => { setEditing(null); setMessage(""); }}
+        onEdit={(record) => { if (!locked) { setMessage(""); setEditing(record); } }}
+        editor={editing && <div className="correction-editor" ref={editorRef} tabIndex={-1} key={editing.id}>
+          <p className="muted">{allHouseholds.find(({ id }) => id === editing.localHouseholdId)?.name}</p>
+          {editing.kind === "household" ? <HouseholdDraft email={authorEmail} millId={millId} edit={editing} onSubmit={addHousehold} /> :
+            <CaptureForms millId={millId} householdId={editing.localHouseholdId} email={authorEmail}
+              items={items} plots={[]} onSaved={refresh} edit={editing} onCancel={() => setEditing(null)} />}
+        </div>}
+      />
+    )}
 
-    <div className="field-dock">
-      <nav className="field-dock__nav" aria-label="Field visit">
-        {destinations.map(({ id, label, unavailable }) => (
-          <button key={id} className="field-dock__item" type="button"
-            aria-current={step === id ? "page" : undefined}
-            aria-label={id === "sync" && pending ? `Sync (${pending})` : label}
-            disabled={locked || unavailable} onClick={() => navigate(id)}>
-            <span className="field-dock__icon">
-              <FieldIcon name={id} />
-              {id === "sync" && pending > 0 && <span className="field-dock__count" aria-hidden="true">{pending > 99 ? "99+" : pending}</span>}
-            </span>
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
-      {showAdd && <button className="field-dock__add" type="button" aria-label="Add household"
-        onClick={() => setAdding(true)} disabled={locked}><FieldIcon name="plus" /></button>}
-    </div>
+    {!choosingMill && <nav className="field-dock" aria-label="Field visit">
+      <button className="field-dock__item" type="button" aria-current={step !== "sync" ? "page" : undefined}
+        disabled={locked} onClick={() => navigate("households")}><FieldIcon name="households" /> Households</button>
+      <button className="field-dock__item" type="button" aria-current={step === "sync" ? "page" : undefined}
+        aria-label={pending ? `Sync (${pending})` : "Sync"} disabled={locked} onClick={() => navigate("sync")}>
+        <FieldIcon name="sync" /> Sync{pending > 0 && <span className="field-dock__count" aria-hidden="true">{pending}</span>}
+      </button>
+    </nav>}
   </main>;
 }
 
 interface HouseholdFormProps {
   edit?: OutboxItem;
   onSubmit: (event: FormEvent<HTMLFormElement>, draftKey: string) => Promise<void>;
-  onCancel?: () => void;
 }
 
 function HouseholdDraft({ email, millId, ...props }: HouseholdFormProps & { email: string; millId: UUID }) {
@@ -542,7 +584,7 @@ function HouseholdDraft({ email, millId, ...props }: HouseholdFormProps & { emai
   </DraftLoader>;
 }
 
-function HouseholdForm({ edit, onSubmit, onCancel, initial, draftKey }: HouseholdFormProps & {
+function HouseholdForm({ edit, onSubmit, initial, draftKey }: HouseholdFormProps & {
   initial?: FormDraft; draftKey: string;
 }) {
   const draft = useFormDraft(draftKey, initial);
@@ -572,7 +614,6 @@ function HouseholdForm({ edit, onSubmit, onCancel, initial, draftKey }: Househol
     <label>Email<input name="email" type="email" aria-invalid={edit?.invalidFields?.includes("email")} defaultValue={draft.value("email", values?.email)} required /></label>
     <label>District<input name="district" aria-invalid={edit?.invalidFields?.includes("district")} defaultValue={draft.value("district", values?.district)} required /></label>
     {needsReason && <label>Reason for correction<textarea name="reason" defaultValue={draft.value("reason", edit?.correction?.reason)} maxLength={1000} required /></label>}
-    {onCancel && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
     <button>{needsReason ? "Save correction" : "Save household"}</button>
     {(message || draft.status) && <p role="status">{message || draft.status}</p>}
   </form>;
