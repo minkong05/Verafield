@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import DashboardSelect from "../components/DashboardSelect";
 import PageState from "../components/PageState";
 import type { Mill, User, UserCreateInput, UserRole, UUID } from "../types/api";
 
@@ -43,10 +44,12 @@ function AdminUsersPage({ currentUserId, users, mills, loading, error: loadError
 
   return <>
     <header className="page-heading"><div><h1>Users</h1></div><button className="button button--primary" type="button" onClick={() => setCreating((value) => !value)}><Plus aria-hidden="true" />Create user</button></header>
-    {creating && <section className="data-panel admin-create"><header><h2>New user</h2><p>Role and mill assignment cannot be changed after creation.</p></header><form className="admin-form" onSubmit={submit}>
+    {creating && <section className="data-panel admin-create"><header><h2>New user</h2><p>Role and mill assignment are fixed after creation.</p></header><form className="admin-form" onSubmit={submit}>
       <label><span>Email</span><input name="email" type="email" required /></label><label><span>Password</span><input name="password" type="password" minLength={12} required /></label>
-      <label><span>Role</span><select name="role" value={role} onChange={(event) => setRole(event.target.value as UserRole)}><option value="mill_user">Mill user</option><option value="admin">Admin</option></select></label>
-      {role === "mill_user" && <label><span>Mill</span><select name="mill_id" required><option value="">Select a mill</option>{mills.filter((mill) => mill.is_active).map((mill) => <option key={mill.id} value={mill.id}>{mill.name}</option>)}</select></label>}
+      <DashboardSelect label="Role" name="role" value={role} onSelect={(value) => setRole(value as UserRole)}
+        options={[{ value: "mill_user", label: "Mill user" }, { value: "admin", label: "Admin" }]} />
+      {role === "mill_user" && <DashboardSelect label="Mill" name="mill_id" required placeholder="Select a mill"
+        options={mills.filter((mill) => mill.is_active).map((mill) => ({ value: mill.id, label: mill.name }))} />}
       {actionError && <p className="form-error admin-form__wide" role="alert">{actionError}</p>}<div className="admin-form__actions admin-form__wide"><button className="button button--secondary" type="button" onClick={() => setCreating(false)}>Cancel</button><button className="button button--primary" type="submit" disabled={submitting}>{submitting ? "Creating…" : "Create user"}</button></div>
     </form></section>}
     {!creating && actionError && <p className="form-error" role="alert">{actionError}</p>}

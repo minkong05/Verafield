@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ArrowRight, Building2 } from "lucide-react";
+import { ArrowRight, ClipboardList, MapPin, TriangleAlert } from "lucide-react";
 
 import PageState from "../components/PageState";
 import type { UUID } from "../types/api";
@@ -14,11 +14,7 @@ interface ReviewQueuePageProps {
   onSelectSupplier: (householdId: UUID) => void;
 }
 
-const priorities: Record<ReviewPriority, { label: string; tone: string }> = {
-  high: { label: "High", tone: "frozen" },
-  medium: { label: "Medium", tone: "pending" },
-  low: { label: "Low", tone: "neutral" },
-};
+const priorities: Record<ReviewPriority, string> = { high: "High", medium: "Medium", low: "Low" };
 const filters = ["all", "high", "medium", "low"] as const;
 
 function ReviewQueuePage({ corrections, items, loading, error, onRetry, onSelectSupplier }: ReviewQueuePageProps) {
@@ -31,18 +27,14 @@ function ReviewQueuePage({ corrections, items, loading, error, onRetry, onSelect
     <>
       <header className="page-heading"><h1>Review queue</h1></header>
       {corrections}
-      <section className="review-worklist" aria-labelledby="review-items">
+      <section className="review-worklist" aria-label="Open review items">
         <header className="review-worklist__header">
-          <div>
-            <h2 id="review-items">Open items</h2>
-            <p>Open a supplier to review the flagged evidence.</p>
-          </div>
           {!loading && !error && items.length > 0 && (
             <div className="review-filters" role="group" aria-label="Filter by priority">
               {filters.filter((filter) => counts[filter] > 0 || filter === priority).map((filter) => (
                 <button key={filter} type="button" className="button button--secondary" aria-pressed={priority === filter}
                   onClick={() => setPriority(filter)}>
-                  {filter === "all" ? "All" : priorities[filter].label}
+                  {filter === "all" ? "All" : priorities[filter]}
                   <span className="review-filters__count">{counts[filter]}</span>
                 </button>
               ))}
@@ -56,24 +48,19 @@ function ReviewQueuePage({ corrections, items, loading, error, onRetry, onSelect
           ) : (
             <ul className="review-list">
               {visible.map((item) => (
-                <li key={item.id} className="review-card">
-                  <div className="review-card__header">
-                    <span className="review-card__icon"><Building2 aria-hidden="true" /></span>
-                    <strong>{item.supplierName}</strong>
-                    <span className={`status status--${priorities[item.priority].tone}`}>{priorities[item.priority].label} priority</span>
-                  </div>
-                  <h3>{item.summary}</h3>
-                  <dl className="review-card__facts">
-                    <div><dt>Check</dt><dd>{item.category}</dd></div>
-                    <div><dt>District</dt><dd>{item.district}</dd></div>
-                  </dl>
-                  <div className="review-card__actions">
-                    <button className="button button--primary" type="button"
-                      aria-label={`Review supplier: ${item.supplierName}, ${item.summary}`}
-                      onClick={() => onSelectSupplier(item.householdId)}>
-                      Review supplier <ArrowRight aria-hidden="true" />
-                    </button>
-                  </div>
+                <li key={item.id}>
+                  <button className="review-entry" type="button"
+                    aria-label={`Review supplier: ${item.supplierName}, ${item.summary}`}
+                    onClick={() => onSelectSupplier(item.householdId)}>
+                    <span className={`review-entry__icon review-entry__icon--${item.priority}`}><TriangleAlert aria-hidden="true" /></span>
+                    <span className="review-entry__text"><strong>{item.summary}</strong><span>{item.supplierName}</span></span>
+                    <span className="review-entry__context">
+                      <span><ClipboardList aria-hidden="true" />{item.category}</span>
+                      {item.district && <span><MapPin aria-hidden="true" />{item.district}</span>}
+                    </span>
+                    {item.priority === "high" && <span className="status status--frozen">High priority</span>}
+                    <ArrowRight className="review-entry__open" aria-hidden="true" />
+                  </button>
                 </li>
               ))}
             </ul>

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { createDeforestationCheck, createNationalSystemsLookup, createYieldLicenceCheck } from "../api/supplierDetail";
+import DashboardSelect from "./DashboardSelect";
 import { ApiError } from "../api/client";
 import { usesMockData } from "../data/dashboard";
 import { mockDeforestation, mockNational, mockYield } from "../data/backOfficeChecks";
@@ -64,21 +65,17 @@ export default function BackOfficeChecks({ detail, email, onSaved }: Props) {
 
   return <section className="drawer-section drawer-checks">
     <h3>Record checks</h3>
-    <label>Check type
-      <select className="input" value={kind} onChange={(event) => {
-        setKind(event.target.value as Kind);
-        setMessage("");
-      }}>
-        <option value="deforestation">Deforestation</option>
-        <option value="yield">Yield and licence</option>
-        <option value="national">National systems</option>
-      </select>
-    </label>
-    {kind === "deforestation" && <label>Plot
-      <select className="input" value={plotId} onChange={(event) => setPlotId(event.target.value)}>
-        {detail.plots.map((plot, index) => <option key={plot.id} value={plot.id}>Plot {index + 1} · {plot.id.slice(-8)}</option>)}
-      </select>
-    </label>}
+    <DashboardSelect label="Check type" value={kind} onSelect={(value) => {
+      setKind(value as Kind);
+      setMessage("");
+    }} options={[
+      { value: "deforestation", label: "Deforestation" },
+      { value: "yield", label: "Yield and licence" },
+      { value: "national", label: "National systems" },
+    ]} />
+    {kind === "deforestation" && <DashboardSelect label="Plot" value={plotId} onSelect={setPlotId}
+      placeholder="Select a plot"
+      options={detail.plots.map((plot, index) => ({ value: plot.id, label: `Plot ${index + 1} · ${plot.id.slice(-8)}` }))} />}
     {existing ? <p className="text-muted">Already recorded.</p> : kind === "deforestation" && !plotId
       ? <p className="text-muted">Add a plot first.</p>
       : <form onSubmit={submit}>

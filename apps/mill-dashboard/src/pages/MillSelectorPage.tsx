@@ -1,6 +1,7 @@
-import { ArrowRight, Building2, LogOut, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, LogOut, MapPin, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import DashboardSelect from "../components/DashboardSelect";
 import PageState from "../components/PageState";
 import ThemeToggle from "../components/ThemeToggle";
 import type { MalaysiaState, Mill, MillCreateInput, UUID } from "../types/api";
@@ -51,27 +52,38 @@ function MillSelectorPage({ mills, loading, error, onRetry, onSelect, onLogout, 
       <div className="selector-actions"><ThemeToggle /><button className="icon-button" type="button" aria-label="Sign out" onClick={onLogout}><LogOut aria-hidden="true" /></button></div>
     </header>
     <section className="selector-content">
+      {creating && <button className="text-button selector-back" type="button" disabled={submitting} onClick={() => setCreating(false)}>
+        <ArrowLeft aria-hidden="true" /> Back to mills
+      </button>}
       <div className="selector-heading">
-        <div><h1>Choose a mill</h1></div>
-        <span className="selector-count">{mills.length} registered {mills.length === 1 ? "mill" : "mills"}</span>
+        <h1>{creating ? "Register a mill" : "Choose a mill"}</h1>
+        {!creating && !loading && !error && <button className="button button--secondary" type="button" onClick={() => setCreating(true)}>
+          <Plus aria-hidden="true" /> Register mill
+        </button>}
       </div>
 
-      {loading ? <PageState kind="loading" message="Loading registered mills." /> : error ? <PageState kind="error" message={error} onRetry={onRetry} /> : <div className="mill-grid">
-        {mills.map((mill) => <button className="mill-card mill-card--select" type="button" key={mill.id} disabled={!mill.is_active} onClick={() => onSelect(mill.id)}>
-          <span className="mill-card__top"><span className="mill-card__icon"><Building2 aria-hidden="true" /></span><span className={`status status--${mill.is_active ? "cleared" : "frozen"}`}>{mill.is_active ? "Active" : "Inactive"}</span></span>
-          <span className="mill-card__body"><strong>{mill.name}</strong><span>{mill.district}, {mill.state}</span></span>
-          <span className="mill-card__footer"><span>MPOB {mill.mpob_licence_number}</span><ArrowRight aria-hidden="true" /></span>
-        </button>)}
-        <button className="mill-card mill-card--create" type="button" aria-expanded={creating} onClick={() => setCreating((value) => !value)}>
-          <span className="mill-card__top"><span className="mill-card__icon"><Plus aria-hidden="true" /></span></span>
-          <span className="mill-card__body"><strong>Register a mill</strong><span>Enter registration details</span></span>
-          <span className="mill-card__footer"><span>{creating ? "Close registration" : "Register mill"}</span><ArrowRight aria-hidden="true" /></span>
-        </button>
-      </div>}
+      {!creating && (loading ? <PageState kind="loading" message="Loading mills." />
+        : error ? <PageState kind="error" message={error} onRetry={onRetry} />
+        : mills.length === 0 ? <PageState kind="empty" message="No mills registered." />
+        : <ul className="mill-options" aria-label="Mills">
+          {mills.map((mill) => <li key={mill.id}>
+            <button className="mill-option" type="button" disabled={!mill.is_active} onClick={() => onSelect(mill.id)}>
+              <span className="mill-option__icon"><Building2 aria-hidden="true" /></span>
+              <span className="mill-option__name">
+                <strong>{mill.name}</strong>
+                <span><MapPin aria-hidden="true" />{mill.district}, {mill.state === "sabah" ? "Sabah" : "Sarawak"}</span>
+              </span>
+              <span className="mill-option__licence">MPOB {mill.mpob_licence_number}</span>
+              {mill.is_active ? <ArrowRight className="mill-option__arrow" aria-hidden="true" />
+                : <span className="status status--frozen">Inactive</span>}
+            </button>
+          </li>)}
+        </ul>)}
 
-      {creating && <section className="data-panel admin-create selector-create"><header><h2>New mill</h2><p>Enter the mill’s registered identity and contact details.</p></header><form className="admin-form" onSubmit={submit}>
-        <label><span>Name</span><input name="name" required /></label><label><span>MPOB licence</span><input name="mpob_licence_number" required /></label><label><span>Email</span><input name="email" type="email" required /></label><label><span>District</span><input name="district" required /></label><label className="admin-form__wide"><span>Postal address</span><textarea name="postal_address" rows={2} required /></label><label><span>State</span><select name="state"><option value="sabah">Sabah</option><option value="sarawak">Sarawak</option></select></label>
-        {createError && <p className="form-error admin-form__wide" role="alert">{createError}</p>}<div className="admin-form__actions admin-form__wide"><button className="button button--secondary" type="button" onClick={() => setCreating(false)}>Cancel</button><button className="button button--primary" disabled={submitting} type="submit">{submitting ? "Registering…" : "Register mill"}</button></div>
+      {creating && <section className="selector-create"><form className="admin-form" onSubmit={submit}>
+        <label><span>Name</span><input name="name" required /></label><label><span>MPOB licence</span><input name="mpob_licence_number" required /></label><label><span>Email</span><input name="email" type="email" required /></label><label><span>District</span><input name="district" required /></label><label className="admin-form__wide"><span>Postal address</span><textarea name="postal_address" rows={2} required /></label><DashboardSelect label="State" name="state" defaultValue="sabah" required
+          options={[{ value: "sabah", label: "Sabah" }, { value: "sarawak", label: "Sarawak" }]} />
+        {createError && <p className="form-error admin-form__wide" role="alert">{createError}</p>}<div className="admin-form__actions admin-form__wide"><button className="button button--primary" disabled={submitting} type="submit">{submitting ? "Registering…" : "Register mill"}</button></div>
       </form></section>}
     </section>
   </main>;

@@ -44,7 +44,11 @@ export default function OverviewPage(props: OverviewPageProps) {
   const generatedCount = statuses.filter((item) => item.label === "Generated").length;
   const readinessKnown = statuses.every((item) => item.label !== "Unconfirmed");
   const lapsed = renewals.filter((item) => item.lapsed);
-  const cleared = suppliers.filter((supplier) => supplier.status === "cleared").length;
+  const supplierStatuses = [
+    { status: "cleared", label: "Cleared" },
+    { status: "pending", label: "Pending" },
+    { status: "frozen", label: "Frozen" },
+  ].map((entry) => ({ ...entry, count: suppliers.filter((supplier) => supplier.status === entry.status).length }));
   const metrics = review ? [
     { label: "Priority flags", value: review.loading || review.error ? "—" : priorityItems.length, icon: TriangleAlert },
     { label: "Open flags", value: review.loading || review.error ? "—" : orderedItems.length, icon: ClipboardList },
@@ -58,38 +62,38 @@ export default function OverviewPage(props: OverviewPageProps) {
   return <>
     <header className="page-heading">
       <h1>Overview</h1>
-      <div className="overview-actions">
-        {usingMocks && <span className="data-source-note">Demo data</span>}
-        <button className="button button--primary" onClick={review ? onReview : onCreate}>
-          {review ? "Open review queue" : "Create batch"}
-        </button>
-      </div>
+      {usingMocks && <span className="data-source-note">Demo data</span>}
     </header>
 
-    <section className="overview-metrics overview-metrics--role" aria-label={review ? "Review summary" : "Batch summary"}>
-      {metrics.map(({ label, value, icon: Icon }, index) => (
-        <article className={`metric-card${index === 0 ? " metric-card--featured" : ""}`} key={label}>
-          <span className="metric-card__icon"><Icon aria-hidden="true" /></span>
-          <div><p>{label}</p><strong>{value}</strong></div>
-        </article>
-      ))}
+    <section className="overview-summary" aria-label={review ? "Review summary" : "Batch summary"}>
+      <div className="overview-focus">
+        <div><span>{metrics[0].label}</span><strong>{metrics[0].value}</strong></div>
+        <button className="button overview-focus__action" type="button" onClick={review ? onReview : onCreate}>
+          {review ? "Open review queue" : "Create batch"} <ArrowRight aria-hidden="true" />
+        </button>
+      </div>
+      <dl className="overview-totals">
+        {metrics.slice(1).map(({ label, value, icon: Icon }) => <div key={label}>
+          <dt><Icon aria-hidden="true" />{label}</dt><dd>{value}</dd>
+        </div>)}
+      </dl>
     </section>
 
     <div className="overview-layout">
       {review ? <section className="data-panel">
-        <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><ClipboardList aria-hidden="true" /></span>Review flags</h2><button className="text-button" onClick={onReview}>View queue <ArrowRight aria-hidden="true" /></button></header>
+        <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><ClipboardList aria-hidden="true" /></span>Review flags</h2></header>
         {review.loading ? <p className="panel-empty">Checking flags…</p> : review.error ? <p className="panel-empty">Could not load flags.</p> : orderedItems.length ? (
           <div className="compact-list">
             {orderedItems.slice(0, 5).map((item) => (
-              <button key={item.id} className="overview-row" onClick={() => onOpenSupplier(item.householdId)}>
+              <button key={item.id} className="overview-row" data-priority={item.priority} onClick={() => onOpenSupplier(item.householdId)}>
                 <span><strong>{item.supplierName}</strong><small>{item.summary}</small></span>
-                <span className={`status status--${item.priority === "high" ? "frozen" : "pending"}`}>{item.priority === "high" ? "High" : "Review"}</span>
+                {item.priority === "high" && <span className="status status--frozen">High priority</span>}
               </button>
             ))}
           </div>
         ) : <p className="panel-empty">No open flags.</p>}
       </section> : <section className="data-panel">
-        <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><FileCheck2 aria-hidden="true" /></span>Recent batches</h2><button className="text-button" onClick={onViewPacks}>View packs <ArrowRight aria-hidden="true" /></button></header>
+        <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><FileCheck2 aria-hidden="true" /></span>Recent batches</h2><button className="icon-button panel-link" type="button" aria-label="View packs" title="View packs" onClick={onViewPacks}><ArrowRight aria-hidden="true" /></button></header>
         {(packError || plotError) && <p className="panel-empty">Could not check all batches.</p>}
         {statuses.length > 0 ? statuses.slice(0, 5).map(({ batch, label, tone }) => (
           <div key={batch.id} className="compact-list__item">
@@ -101,7 +105,7 @@ export default function OverviewPage(props: OverviewPageProps) {
 
       <aside className="overview-side">
         <section className="data-panel">
-          <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><RotateCcw aria-hidden="true" /></span>Renewals</h2><button className="text-button" onClick={onViewRenewals}>View renewals <ArrowRight aria-hidden="true" /></button></header>
+          <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><RotateCcw aria-hidden="true" /></span>Renewals</h2><button className="icon-button panel-link" type="button" aria-label="View renewals" title="View renewals" onClick={onViewRenewals}><ArrowRight aria-hidden="true" /></button></header>
           {lapsed.length > 0 ? lapsed.slice(0, 3).map((item) => (
             <div className="compact-list__item" key={item.household_id}>
               <div><strong>{item.name}</strong><span>{item.district}</span></div>
@@ -110,14 +114,19 @@ export default function OverviewPage(props: OverviewPageProps) {
           )) : <p className="panel-empty">No lapsed renewals.</p>}
         </section>
         <section className="data-panel">
-          <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><Users aria-hidden="true" /></span>Suppliers</h2><button className="text-button" onClick={onViewSuppliers}>View suppliers <ArrowRight aria-hidden="true" /></button></header>
+          <header className="data-panel__header"><h2 className="overview-panel-title"><span className="overview-panel-icon"><Users aria-hidden="true" /></span>Suppliers</h2><button className="icon-button panel-link" type="button" aria-label="View suppliers" title="View suppliers" onClick={onViewSuppliers}><ArrowRight aria-hidden="true" /></button></header>
           {suppliers.length ? (
             <div className="supplier-progress">
-              <div className="supplier-progress__counts">
-                <strong>{cleared} of {suppliers.length} cleared</strong>
-                <span>{suppliers.length - cleared} need attention</span>
+              <div className="supplier-progress__bar" aria-hidden="true">
+                {supplierStatuses.filter(({ count }) => count > 0).map(({ status, count }) => (
+                  <span key={status} data-status={status} style={{ flexGrow: count }} />
+                ))}
               </div>
-              <progress aria-label="Suppliers cleared" value={cleared} max={suppliers.length} />
+              <dl className="supplier-progress__legend" aria-label="Supplier status breakdown">
+                {supplierStatuses.map(({ status, label, count }) => (
+                  <div key={status} data-status={status}><dt>{label}</dt><dd>{count}</dd></div>
+                ))}
+              </dl>
             </div>
           ) : <p className="panel-empty">No suppliers yet.</p>}
         </section>

@@ -157,7 +157,6 @@ function DashboardApp({ user, millId, onLogout, onChangeMill, adminMills, onCrea
         </div>
 
         <nav className="navigation" aria-label="Main navigation">
-          <p className="navigation__label">Workspace</p>
           <button className={`navigation__item${activePage === "overview" ? " navigation__item--active" : ""}`} type="button" onClick={() => openPage("overview")}>
             <LayoutDashboard aria-hidden="true" />
             Overview
@@ -292,7 +291,7 @@ function App() {
     return (
       <main className="auth-page">
         <section className="auth-card">
-          <div><p className="eyebrow">Mill workspace</p><h1>No mill available</h1><p className="text-muted">This account is not assigned to a mill. Contact a TAPAK administrator.</p></div>
+          <div><h1>No mill available</h1><p className="text-muted">This account is not assigned to a mill. Contact a TAPAK administrator.</p></div>
           <button className="button button--secondary" type="button" onClick={signOut}>Sign out</button>
         </section>
       </main>

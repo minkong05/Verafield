@@ -45,10 +45,10 @@ function EvidencePacksPage({ batches, records, loading, error, plots, plotError,
         {onCreate && <button className="button button--primary" type="button" onClick={onCreate}><Plus aria-hidden="true" /> Create batch</button>}
       </header>
 
-      <section className="data-panel">
-        {loading ? <PageState kind="loading" message="Checking evidence pack status for each batch." /> : error ? <PageState kind="error" message={error} /> : batches.length === 0 ? <PageState kind="empty" message={onCreate ? "Create a shipment batch before generating an evidence pack." : "No shipment batches are available."} /> :
+      <section className="pack-workspace" aria-label="Shipment batches">
+        {loading ? <PageState kind="loading" message="Checking packs…" /> : error ? <PageState kind="error" message={error} /> : batches.length === 0 ? <PageState kind="empty" message="No batches yet." /> :
         <>
-          <div className="pack-progress">
+          <div className="pack-progress pack-progress--inline">
             <div><strong>{generated} of {batches.length}</strong> packs generated</div>
             <progress aria-label="Evidence packs generated" value={generated} max={batches.length} />
           </div>
@@ -66,11 +66,10 @@ function EvidencePacksPage({ batches, records, loading, error, plots, plotError,
               return <article className="pack-card" key={batch.id}>
                 <header className="pack-card__header">
                   <span className="batch-row__icon"><FileText aria-hidden="true" /></span>
-                  <div><h2>{batch.trade_name}</h2><span className="text-muted">{batch.id.slice(0, 8)}</span></div>
+                  <div><h2>{batch.trade_name}</h2><span className="text-muted">{batch.recipient_name} · {batch.id.slice(0, 8)}</span></div>
                   <span className={`status status--${tone}`}>{label}</span>
                 </header>
                 <dl className="pack-card__facts">
-                  <div><dt>Recipient</dt><dd>{batch.recipient_name}</dd></div>
                   <div><dt>Net mass</dt><dd>{Number(batch.net_mass_kg).toLocaleString()} kg</dd></div>
                   <div><dt>Created</dt><dd>{formatDate(batch.created_at)}</dd></div>
                 </dl>
