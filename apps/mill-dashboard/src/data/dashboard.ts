@@ -8,7 +8,7 @@ export interface DashboardData {
   batches: Batch[];
 }
 
-export const usesMockData = import.meta.env.VITE_USE_MOCKS !== "false";
+export const usesMockData = import.meta.env.VITE_USE_MOCKS === "true";
 
 export async function loadDashboardData(millId: UUID): Promise<DashboardData> {
   if (usesMockData) {

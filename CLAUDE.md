@@ -57,7 +57,7 @@ curl http://localhost:8000/health   # {"status":"ok"}
 
 # Frontends (mill-dashboard and field-collector)
 cd apps/mill-dashboard && npm install
-cp .env.example .env            # VITE_USE_MOCKS=true by default, so no backend needed
+cp .env.example .env            # Uses the backend by default. Set VITE_USE_MOCKS=true for demos.
 npm run dev                     # Vite dev server, proxies /api -> localhost:8000
 npm run build                   # tsc -b && vite build — the only check this app has
 # Frontend builds run in CI for both apps.

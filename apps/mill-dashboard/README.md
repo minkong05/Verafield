@@ -37,7 +37,7 @@ Copy-Item .env.example .env
 | Variable | Development value | Purpose |
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | `/api` | Uses the Vite proxy to reach FastAPI on port 8000. |
-| `VITE_USE_MOCKS` | `true` | Keeps the UI usable without a database or backend process. Set to `false` for integration testing. |
+| `VITE_USE_MOCKS` | `false` | Uses the backend by default, including when unset. Set to `true` to preview with demo data without a backend. |
 
 Restart Vite after changing `.env`; Vite reads these values at startup.
 
@@ -65,7 +65,7 @@ npm install
 npm run dev
 ```
 
-Set `VITE_USE_MOCKS=false`, then sign in with an account created by the backend admin workflow. A mill user receives its mill context from `/auth/me`; an admin selects a registered mill after login. Seed data must include households and plots to exercise batch creation; optional verification records may be absent and will appear as missing in the admin UI.
+Sign in with an account created by the backend admin workflow. A mill user receives its mill context from `/auth/me`; an admin selects a registered mill after login. Seed data must include households and plots to exercise batch creation; optional verification records may be absent and will appear as missing in the admin UI.
 
 The dashboard sends the signed-in user's email as `created_by` and `generated_by` where the current backend schemas require a client-supplied identity string.
 
