@@ -38,6 +38,8 @@ them. A `mill_id`/`household_id` pair that doesn't structurally belong together
 | POST | `/mills` | admin | 201. 409 on a duplicate MPOB licence |
 | GET | `/mills` | admin | Enumerates every registered mill |
 | GET | `/mills/{mill_id}` | admin, or that mill | |
+| GET | `/mills/{mill_id}/plots` | admin, or that mill | Minimal plot summaries for batch selection |
+| GET | `/mills/{mill_id}/review-queue` | admin | Mill-scoped unresolved evidence items, ordered by priority and supplier |
 | PATCH | `/mills/{mill_id}` | admin, or that mill | A mill user may set only `postal_address`, `email`, `district`; anything else is 403. An admin may set every field |
 
 ---
@@ -55,6 +57,7 @@ them. A `mill_id`/`household_id` pair that doesn't structurally belong together
 | Method | Path | Request body | Response | Errors |
 |---|---|---|---|---|
 | POST | `/mills/{mill_id}/households` | `HouseholdCreate` | `Household` (201) | — |
+| GET | `/mills/{mill_id}/households/{household_id}` | — | `Household` | 404 household not found; admin only |
 
 `HouseholdCreate` fields: `name`, `postal_address`, `email`, `district` (+ whatever else `packages/shared_types/household.py` defines).
 
@@ -102,6 +105,7 @@ One of each per household.
 |---|---|---|---|---|
 | POST | `/mills/{mill_id}/households/{household_id}/plots` | `PlotCreate` | `Plot` (201) | 404 household not found |
 | GET | `/mills/{mill_id}/households/{household_id}/plots` | — | `list[Plot]` | 404 household not found |
+| GET | `/mills/{mill_id}/plots` | — | `list[MillPlotSummary]` | Mill-scoped batch discovery; admin or owning mill user. Returns identifiers, area and blocker categories. An empty blocker list means all checks required for pack generation are clear. |
 | GET | `/mills/{mill_id}/households/{household_id}/plots/{plot_id}` | — | `Plot` | 404 household or plot not found |
 | POST | `/mills/{mill_id}/households/{household_id}/plots/{plot_id}/deforestation-check` | `DeforestationCheckCreate` | `DeforestationCheck` (201) | 404 household/plot not found · 409 already exists |
 | GET | `/mills/{mill_id}/households/{household_id}/plots/{plot_id}/deforestation-check` | — | `DeforestationCheck` | 404 household/plot/check not found |
@@ -167,3 +171,16 @@ Analyst-entered stand-in for SIMS/GeoSAWIT/e-MSPO, keyed on MPOB licence number.
 - **422** — the payload is structurally valid JSON but fails a domain rule (e.g. checklist doesn't match expected categories, no matching land document rule, household not yet clearable for a pack).
 - Every error body is FastAPI's standard `{"detail": "<message>"}` shape.
 - Unhandled/unexpected exceptions fall through to FastAPI's default `500 {"detail": "Internal Server Error"}` — the underlying Python message is not exposed to the client in that case.
+
+## Evidence corrections
+
+All routes require a TAPAK admin account. A proposal includes a device-generated UUID, household ID, evidence kind, optional plot ID, proposed values, and a reason.
+
+| Method | Route | Purpose |
+|---|---|---|
+| POST | `/mills/{mill_id}/evidence-corrections` | Save a proposal for review. Retry with the same UUID after a failed connection. |
+| GET | `/mills/{mill_id}/evidence-corrections` | List proposals and review history for the selected mill. |
+| GET | `/mills/{mill_id}/evidence-corrections/{correction_id}` | Refresh review status as the submitter. |
+| PATCH | `/mills/{mill_id}/evidence-corrections/{correction_id}` | Approve or return a proposal as a different admin. Returning it requires a note. |
+
+Approval applies the change to current evidence and keeps previous values and the decision in history. Issued packs remain snapshots. Plot geometry changes are blocked when related verification already exists.

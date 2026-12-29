@@ -90,6 +90,17 @@ export interface MillDashboardSupplier {
   status: MillDashboardStatus;
 }
 
+export interface Household {
+  id: UUID;
+  mill_id: UUID;
+  name: string;
+  postal_address: string;
+  email: string;
+  district: string;
+  created_at: DateTimeString;
+  updated_at: DateTimeString;
+}
+
 export interface RenewalStatus {
   household_id: UUID;
   mill_id: UUID;
@@ -147,7 +158,7 @@ export interface EvidencePack {
 }
 
 export interface ApiErrorBody {
-  detail?: string;
+  detail?: string | Array<{ msg: string }>;
 }
 
 export interface GapAssessmentItem {
@@ -191,6 +202,26 @@ export interface Plot {
   collected_at: DateTimeString;
 }
 
+export type PlotBlocker = "land" | "deforestation" | "field" | "yield_licence";
+
+export interface MillPlotSummary {
+  id: UUID;
+  mill_id: UUID;
+  household_id: UUID;
+  area_ha: DecimalString;
+  blockers: PlotBlocker[];
+}
+
+export interface ReviewQueueItem {
+  id: string;
+  household_id: UUID;
+  supplier_name: string;
+  district: string;
+  category: string;
+  summary: string;
+  priority: "high" | "medium" | "low";
+}
+
 export interface DeforestationCheck {
   plot_id: UUID;
   status: DeforestationStatus;
@@ -198,6 +229,25 @@ export interface DeforestationCheck {
   review_inconclusive: boolean;
   reviewed_by: string;
   reviewed_at: DateTimeString;
+}
+
+export interface DeforestationCheckCreate {
+  forest_area_ha: string; tree_height_m: string; canopy_cover_pct: string;
+  predominantly_agricultural_or_urban: boolean; pre_2020_imagery_date: DateString;
+  post_2020_imagery_date: DateString; forest_loss_detected: boolean;
+  review_inconclusive: boolean; reviewed_by: string;
+}
+
+export interface YieldLicenceCheckCreate {
+  mpob_licensed_area_ha: string; annual_output_kg: string;
+  regional_yield_benchmark_kg_per_ha: string; recorded_by: string;
+}
+
+export interface NationalSystemsLookupCreate {
+  mpob_licence_number: string; sims_transaction_volume_kg: string;
+  regional_yield_benchmark_kg_per_ha: string; geosawit_mapping_exists: boolean;
+  geosawit_reference: string | null; emspo_certification_status: string;
+  looked_up_by: string;
 }
 
 export interface FieldVerificationCheck {

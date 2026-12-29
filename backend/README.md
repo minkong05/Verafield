@@ -14,4 +14,4 @@ One API service, not five microservices — the right call for a small team pre-
 
 ## Tech
 
-tech.md doesn't name a specific backend language/framework — only that verification runs a "versioned rule engine plus satellite imagery comparison service... on managed cloud infrastructure with automated backups and horizontal scaling" (business_plan.md §4.5). This repo scaffolds that as **Python + FastAPI + Postgres** (see root `pyproject.toml`, `Dockerfile`, `docker-compose.yml`) so linting and local runs work now — `backend/main.py` currently exposes only a `/health` route via `routes/health.py`, everything under `services/` and `db/` is still just README notes. Revisit with a development partner at Sprint 0 if this isn't the right call long-term.
+The backend uses **Python + FastAPI + Postgres** (see root `pyproject.toml`, `Dockerfile`, `docker-compose.yml`). `backend/main.py` mounts the implemented health, authentication, user, mill, household, gap assessment, land rules, labour and consent, plot and verification, evidence pack, dashboard, national integration, and renewal routes. See `docs/api-routes.md` for the endpoint reference.

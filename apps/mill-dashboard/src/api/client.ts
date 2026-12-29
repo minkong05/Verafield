@@ -27,7 +27,8 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as ApiErrorBody;
     if (response.status === 401 && path !== "/auth/login") expireSession();
-    throw new ApiError(response.status, body.detail ?? "The request could not be completed.");
+    const detail = typeof body.detail === "string" ? body.detail : body.detail?.map((item) => item.msg).join("; ");
+    throw new ApiError(response.status, detail || "The request could not be completed.");
   }
 
   if (response.status === 204) return undefined as T;

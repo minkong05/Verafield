@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.db.session import get_db
@@ -23,4 +23,15 @@ def create_household(
     db: Session = Depends(get_db),
 ) -> HouseholdSchema:
     household = service.create_household(db, mill_id, payload)
+    return HouseholdSchema.model_validate(household)
+
+
+@router.get("/{household_id}", response_model=HouseholdSchema)
+def read_household(
+    mill_id: uuid.UUID, household_id: uuid.UUID, db: Session = Depends(get_db)
+) -> HouseholdSchema:
+    try:
+        household = service.get_household(db, mill_id, household_id)
+    except service.HouseholdNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return HouseholdSchema.model_validate(household)

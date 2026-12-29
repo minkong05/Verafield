@@ -47,7 +47,7 @@ function SettingsPage({ mill, loading, error: loadError, onUpdateContact }: Sett
   };
 
   return <>
-    <header className="page-heading"><div><p className="eyebrow">Account</p><h1>Settings</h1><p className="text-muted">Mill identity, contact details and account security.</p></div></header>
+    <header className="page-heading"><div><h1>Settings</h1></div></header>
     <div className="settings-layout">
       <section className="data-panel settings-panel"><header><h2>Mill profile</h2><p>Identity fields are managed by a TAPAK administrator.</p></header>
         <dl className="settings-summary"><div><dt>Name</dt><dd>{mill.name}</dd></div><div><dt>MPOB licence</dt><dd>{mill.mpob_licence_number}</dd></div><div><dt>State</dt><dd>{mill.state.replace(/^./, (value) => value.toUpperCase())}</dd></div></dl>

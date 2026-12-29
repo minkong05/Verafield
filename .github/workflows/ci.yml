@@ -10,6 +10,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  frontends:
+    name: Frontend builds
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [mill-dashboard, field-collector]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/${{ matrix.app }}/package-lock.json
+      - run: npm ci
+        working-directory: apps/${{ matrix.app }}
+      - run: npm run build
+        working-directory: apps/${{ matrix.app }}
+      - run: npm test
+        if: matrix.app == 'field-collector'
+        working-directory: apps/${{ matrix.app }}
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

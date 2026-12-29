@@ -1,14 +1,25 @@
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.db.models.mill import Mill as MillModel
 from backend.db.models.user import User as UserModel
 from backend.db.session import get_db
-from backend.routes.dependencies import authorize_mill, get_current_user, require_admin
+from backend.routes.dependencies import (
+    authorize_mill,
+    get_current_user,
+    require_admin,
+    validate_mill,
+)
+from backend.services.dashboard.review_queue import list_review_queue
 from backend.services.mill import service
+from backend.services.verification_engine import service as verification_service
 from packages.shared_types import Mill as MillSchema
 from packages.shared_types import MillCreate, MillUpdate
+from packages.shared_types.dashboard import ReviewQueueItem
 from packages.shared_types.enums import UserRole
+from packages.shared_types.plot import MillPlotSummary
 
 router = APIRouter(prefix="/mills", tags=["mills"])
 
@@ -42,6 +53,23 @@ def list_mills(db: Session = Depends(get_db)) -> list[MillSchema]:
     """Admin-only, and the reason this route did not exist under Feature 10
     alone: it enumerates the entire customer base."""
     return [MillSchema.model_validate(m) for m in service.list_mills(db)]
+
+
+@router.get("/{mill_id}/plots", response_model=list[MillPlotSummary])
+def list_mill_plot_summaries(
+    mill: MillModel = Depends(authorize_mill), db: Session = Depends(get_db)
+) -> list[MillPlotSummary]:
+    """Expose summary blocker categories without returning collection records."""
+    return verification_service.list_mill_plot_readiness(db, mill.id)
+
+
+@router.get(
+    "/{mill_id}/review-queue",
+    response_model=list[ReviewQueueItem],
+    dependencies=[Depends(require_admin), Depends(validate_mill)],
+)
+def read_review_queue(mill_id: uuid.UUID, db: Session = Depends(get_db)) -> list[ReviewQueueItem]:
+    return list_review_queue(db, mill_id)
 
 
 @router.get("/{mill_id}", response_model=MillSchema)

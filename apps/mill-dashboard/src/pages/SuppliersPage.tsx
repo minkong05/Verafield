@@ -1,7 +1,6 @@
-import { Search } from "lucide-react";
+import { ArrowRight, Check, Clock3, Search, Snowflake } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { supplierDetails } from "../mocks/dashboard";
 import type { MillDashboardStatus, MillDashboardSupplier, UUID } from "../types/api";
 
 interface SuppliersPageProps {
@@ -15,6 +14,13 @@ const statusLabels: Record<MillDashboardStatus, string> = {
   pending: "Pending",
   frozen: "Frozen",
 };
+
+const statusFilters = [
+  { value: "all", label: "All" },
+  { value: "cleared", label: "Cleared", icon: Check },
+  { value: "pending", label: "Pending", icon: Clock3 },
+  { value: "frozen", label: "Frozen", icon: Snowflake },
+] as const;
 
 function SuppliersPage({ suppliers: supplierRecords, canInspect, onSelectSupplier }: SuppliersPageProps) {
   const [query, setQuery] = useState("");
@@ -35,13 +41,11 @@ function SuppliersPage({ suppliers: supplierRecords, canInspect, onSelectSupplie
     <>
       <header className="page-heading">
         <div>
-          <p className="eyebrow">Supplier registry</p>
           <h1>Suppliers</h1>
-          <p className="text-muted">Households and plots currently linked to this mill.</p>
         </div>
       </header>
 
-      <section className="data-panel">
+      <section className="data-panel supplier-directory">
         <header className="table-toolbar">
           <label className="table-search">
             <Search aria-hidden="true" />
@@ -52,15 +56,15 @@ function SuppliersPage({ suppliers: supplierRecords, canInspect, onSelectSupplie
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
-          <label>
-            <span className="sr-only">Filter by status</span>
-            <select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
-              <option value="all">All statuses</option>
-              <option value="cleared">Cleared</option>
-              <option value="pending">Pending</option>
-              <option value="frozen">Frozen</option>
-            </select>
-          </label>
+          <div className="dashboard-filters" role="group" aria-label="Filter by status">
+            {statusFilters.map((option) => {
+              const Icon = "icon" in option ? option.icon : undefined;
+              return <button className="dashboard-filter" key={option.value} type="button"
+                aria-pressed={option.value === status} onClick={() => setStatus(option.value)}>
+                {Icon && <Icon aria-hidden="true" />}{option.label}
+              </button>;
+            })}
+          </div>
         </header>
         <div className="table-scroll">
           <table className={`data-table${canInspect ? " data-table--interactive" : ""}`}>
@@ -68,33 +72,29 @@ function SuppliersPage({ suppliers: supplierRecords, canInspect, onSelectSupplie
               <tr>
                 <th>Supplier</th>
                 <th>District</th>
-                {canInspect && <th>MPOB licence</th>}
-                {canInspect && <th>Plots</th>}
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {suppliers.map((supplier) => {
-                const detail = supplierDetails[supplier.household_id];
-                return (
-                  <tr key={supplier.household_id} onClick={canInspect ? () => onSelectSupplier(supplier.household_id) : undefined}>
-                    <td className="data-table__primary">{supplier.name}</td>
+              {suppliers.map((supplier) => (
+                  <tr key={supplier.household_id}>
+                    <td className="data-table__primary">{canInspect
+                      ? <button className="text-button supplier-link" type="button" onClick={() => onSelectSupplier(supplier.household_id)}>
+                        {supplier.name} <ArrowRight aria-hidden="true" />
+                      </button>
+                      : supplier.name}</td>
                     <td>{supplier.district}</td>
-                    {canInspect && <td>{detail?.nationalSystems?.mpob_licence_number ?? "—"}</td>}
-                    {canInspect && <td>{detail?.plots.length ?? "—"}</td>}
                     <td>
                       <span className={`status status--${supplier.status}`}>
                         {statusLabels[supplier.status]}
                       </span>
                     </td>
                   </tr>
-                );
-              })}
+              ))}
             </tbody>
           </table>
         </div>
         {suppliers.length === 0 && <p className="panel-empty">No suppliers match the filters.</p>}
-        <footer className="panel-footer">Showing {suppliers.length} suppliers</footer>
       </section>
     </>
   );

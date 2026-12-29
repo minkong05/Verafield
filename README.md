@@ -2,7 +2,7 @@
 
 EUDR upstream evidence-preparation service for independent oil-palm smallholders in Sabah and Sarawak, Malaysia. See `docs/business_plan.md` for the full pitch and `docs/tech.md` for the technical-feasibility writeup this skeleton is built from.
 
-Layout is a standard `apps/` + `backend/` + `packages/` monorepo shape: the two things staff and mills actually run, one API service behind them, and shared types between the two. tech.md's own 5-layer architecture table (§6.1) still exists — it's just implemented across these folders rather than named 1:1 by them; each README below says which layer it corresponds to. `apps/field-collector` (mobile) and `apps/mill-dashboard` (web) don't have a chosen stack or code yet — `backend/` does: Python, FastAPI, and Postgres, scaffolded below so linting and `docker compose up` actually work today. All of this is still easy to revisit with a development partner at Sprint 0.
+Layout is a standard `apps/` + `backend/` + `packages/` monorepo shape: the two things staff and mills actually run, one API service behind them, and shared types between the two. tech.md's own 5-layer architecture table (§6.1) still exists — it's just implemented across these folders rather than named 1:1 by them; each README below says which layer it corresponds to. `apps/field-collector` is a React + TypeScript + Vite PWA foundation; `apps/mill-dashboard` is a React + TypeScript + Vite SPA. The backend uses Python, FastAPI, and Postgres. All of this is still easy to revisit with a development partner at Sprint 0.
 
 ## Preparation
 
@@ -66,7 +66,7 @@ docker compose down -v           # stop and wipe the Postgres volume too
 docker compose up -d --build     # rebuild the backend image after a dependency change
 ```
 
-`apps/field-collector` and `apps/mill-dashboard` aren't part of `docker-compose.yml` yet — they'll be added once their own stacks are chosen (see each app's README).
+`apps/field-collector` and `apps/mill-dashboard` run as separate Vite development servers; neither is part of `docker-compose.yml` (see each app's README).
 
 ## Directory map
 
