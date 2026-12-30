@@ -36,6 +36,7 @@ export interface User {
   role: UserRole;
   mill_id: UUID | null;
   is_active: boolean;
+  last_signed_in_at?: DateTimeString | null;
   created_at: DateTimeString;
   updated_at: DateTimeString;
 }

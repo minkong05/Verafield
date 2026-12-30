@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Building2, Clock3, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import DashboardSelect from "../components/DashboardSelect";
@@ -14,6 +14,18 @@ interface AdminUsersPageProps {
   onRetry: () => void;
   onCreate: (values: UserCreateInput) => Promise<void>;
   onToggle: (user: User) => Promise<void>;
+}
+
+const relativeTime = new Intl.RelativeTimeFormat("en", { numeric: "always" });
+const fullDate = new Intl.DateTimeFormat("en-MY", { dateStyle: "medium", timeStyle: "short" });
+
+function lastSignIn(date: Date, now: number) {
+  const minutes = Math.max(0, Math.floor((now - date.getTime()) / 60_000));
+  if (minutes === 0) return "Just now";
+  if (minutes < 60) return relativeTime.format(-minutes, "minute");
+  if (minutes < 1440) return relativeTime.format(-Math.floor(minutes / 60), "hour");
+  if (minutes < 43_200) return relativeTime.format(-Math.floor(minutes / 1440), "day");
+  return fullDate.format(date);
 }
 
 function AdminUsersPage({ currentUserId, users, mills, loading, error: loadError, onRetry, onCreate, onToggle }: AdminUsersPageProps) {
@@ -40,6 +52,7 @@ function AdminUsersPage({ currentUserId, users, mills, loading, error: loadError
     catch (reason) { setActionError(reason instanceof Error ? reason.message : "Unable to update user."); }
   };
 
+  const now = Date.now();
   const millName = (millId: UUID | null) => millId ? mills.find((mill) => mill.id === millId)?.name ?? millId.slice(0, 8) : "TAPAK";
 
   return <>
@@ -54,7 +67,43 @@ function AdminUsersPage({ currentUserId, users, mills, loading, error: loadError
     </form></section>}
     {!creating && actionError && <p className="form-error" role="alert">{actionError}</p>}
     {loading ? <PageState kind="loading" message="Loading user accounts." /> : loadError ? <PageState kind="error" message={loadError} onRetry={onRetry} /> : users.length === 0 ? <PageState kind="empty" message="No user accounts found." /> :
-      <section className="data-panel"><div className="table-scroll"><table className="data-table"><thead><tr><th>User</th><th>Role</th><th>Workspace</th><th>Status</th><th></th></tr></thead><tbody>{users.map((user) => <tr key={user.id}><td className="data-table__primary">{user.email}{user.id === currentUserId && <small className="table-subtext">Current account</small>}</td><td>{user.role === "mill_user" ? "Mill user" : "Admin"}</td><td>{millName(user.mill_id)}</td><td><span className={`status status--${user.is_active ? "cleared" : "frozen"}`}>{user.is_active ? "Active" : "Inactive"}</span></td><td className="admin-row-actions"><button className="button button--secondary" type="button" disabled={user.id === currentUserId} title={user.id === currentUserId ? "You cannot deactivate your current session here." : undefined} onClick={() => toggle(user)}>{user.is_active ? "Deactivate" : "Activate"}</button></td></tr>)}</tbody></table></div></section>}
+      <ul className="user-directory" aria-label="User accounts">
+        {users.map((user) => {
+          const current = user.id === currentUserId;
+          const timestamp = user.last_signed_in_at;
+          const signedIn = timestamp ? new Date(timestamp) : null;
+          const signInLabel = signedIn && Number.isFinite(signedIn.getTime()) ? lastSignIn(signedIn, now) : null;
+          const action = user.is_active ? "Deactivate" : "Activate";
+          return (
+            <li className="user-card" key={user.id}>
+              <header className="user-card__identity">
+                <span className="user-card__avatar" aria-hidden="true">{user.email.slice(0, 2).toUpperCase()}</span>
+                <div>
+                  <h2>{user.email}</h2>
+                  <p>{user.role === "mill_user" ? "Mill user" : "Admin"}{current && " · You"}</p>
+                </div>
+              </header>
+              <p className="user-card__workspace"><Building2 aria-hidden="true" />{millName(user.mill_id)}</p>
+              <div className="user-card__footer">
+                <div className="user-card__sign-in">
+                  <Clock3 aria-hidden="true" />
+                  <dl>
+                    <dt>Last sign-in</dt>
+                    <dd>{signInLabel && signedIn
+                      ? <time dateTime={timestamp ?? undefined} title={fullDate.format(signedIn)}>{signInLabel}</time>
+                      : "No sign-in recorded"}</dd>
+                  </dl>
+                </div>
+                <div className="user-card__access">
+                  <span className={`status status--${user.is_active ? "cleared" : "frozen"}`}>{user.is_active ? "Enabled" : "Disabled"}</span>
+                  {!current && <button className="button button--secondary" type="button"
+                    aria-label={`${action} ${user.email}`} onClick={() => toggle(user)}>{action}</button>}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>}
   </>;
 }
 

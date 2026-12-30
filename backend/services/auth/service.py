@@ -7,6 +7,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import Argon2Error
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import func, update
 from sqlalchemy.orm import Session
 
 from backend.db.models.user import User
@@ -29,6 +30,7 @@ __all__ = [
     "hash_password",
     "list_users",
     "normalise_email",
+    "record_sign_in",
     "set_user_active",
     "verify_password",
 ]
@@ -150,6 +152,15 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
         # should be able to determine.
         raise InvalidCredentialsError("incorrect email or password")
     return user
+
+
+def record_sign_in(db: Session, user_id: uuid.UUID) -> None:
+    db.execute(
+        update(User)
+        .where(User.id == user_id)
+        .values(last_signed_in_at=func.clock_timestamp(), updated_at=User.updated_at)
+    )
+    db.commit()
 
 
 def get_user(db: Session, user_id: uuid.UUID) -> User:
