@@ -28,6 +28,7 @@ class User(UserBase):
     id: uuid.UUID
 
     is_active: bool
+    last_signed_in_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 

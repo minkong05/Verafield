@@ -26,6 +26,27 @@ def test_login_returns_a_bearer_token(anon_client, admin_user) -> None:
     assert datetime.fromisoformat(body["expires_at"]) > datetime.now(UTC)
 
 
+def test_only_successful_logins_update_last_sign_in(anon_client, client, admin_user) -> None:
+    profile = "/auth/me"
+    initial = client.get(profile).json()
+    assert initial["last_signed_in_at"] is None
+
+    assert _login(anon_client, password="incorrect-password").status_code == 401
+    assert client.get(profile).json()["last_signed_in_at"] is None
+
+    assert _login(anon_client).status_code == 200
+    signed_in = client.get(profile).json()
+    assert datetime.fromisoformat(signed_in["last_signed_in_at"]) >= admin_user.created_at
+    assert signed_in["updated_at"] == initial["updated_at"]
+
+    assert _login(anon_client, password="incorrect-password").status_code == 401
+    assert client.get(profile).json()["last_signed_in_at"] == signed_in["last_signed_in_at"]
+
+    assert _login(anon_client).status_code == 200
+    latest = client.get(profile).json()["last_signed_in_at"]
+    assert datetime.fromisoformat(latest) > datetime.fromisoformat(signed_in["last_signed_in_at"])
+
+
 def test_login_is_case_insensitive_on_email(anon_client, admin_user) -> None:
     assert _login(anon_client, email="Analyst@TAPAK.example").status_code == 200
 

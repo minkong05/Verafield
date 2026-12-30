@@ -389,6 +389,55 @@ h2 { font-size: var(--text-lg); line-height: 1.3; letter-spacing: -0.015em; }
 .mill-card__actions .button { justify-content: center; }
 .selector-create { margin-top: var(--space-5); }
 
+.user-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.user-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  box-shadow: var(--shadow-card);
+}
+.user-card__identity { display: flex; align-items: flex-start; gap: var(--space-3); }
+.user-card__identity > div { min-width: 0; }
+.user-card__identity h2 { margin: 0; overflow-wrap: anywhere; font-size: var(--text-md); }
+.user-card__identity p, .user-card__workspace { margin: 0; color: var(--color-text-muted); }
+.user-card__avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: var(--radius-small);
+  background: var(--color-cleared-surface);
+  color: var(--color-cleared);
+  font-weight: 700;
+}
+.user-card__workspace, .user-card__sign-in { display: flex; align-items: flex-start; gap: var(--space-2); overflow-wrap: anywhere; }
+.user-card__workspace svg, .user-card__sign-in svg { flex: 0 0 16px; height: 16px; margin-top: 2px; color: var(--color-accent); }
+.user-card__footer {
+  display: grid;
+  grid-template-rows: auto minmax(var(--control-height), auto);
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+.user-card__sign-in dl, .user-card__sign-in dd { margin: 0; }
+.user-card__sign-in dt { color: var(--color-text-muted); font-size: var(--text-xs); }
+.user-card__sign-in dd { font-weight: 600; }
+.user-card__access { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.user-card__access .button { padding-inline: var(--space-3); }
+
 @media (max-width: 1100px) {
   .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .overview-layout { grid-template-columns: 1fr; }

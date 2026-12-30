@@ -22,6 +22,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
     access_token, expires_at = service.create_access_token(user)
+    service.record_sign_in(db, user.id)
     return TokenResponse(access_token=access_token, expires_at=expires_at)
 
 
