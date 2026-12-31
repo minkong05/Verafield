@@ -73,7 +73,7 @@ function AdminUsersPage({ currentUserId, users, mills, loading, error: loadError
           const timestamp = user.last_signed_in_at;
           const signedIn = timestamp ? new Date(timestamp) : null;
           const signInLabel = signedIn && Number.isFinite(signedIn.getTime()) ? lastSignIn(signedIn, now) : null;
-          const action = user.is_active ? "Deactivate" : "Activate";
+          const action = user.is_active ? "Disable" : "Enable";
           return (
             <li className="user-card" key={user.id}>
               <header className="user-card__identity">
